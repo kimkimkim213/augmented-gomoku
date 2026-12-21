@@ -2,6 +2,10 @@
 body.at-home{display:block;height:auto;overflow:auto}
 .home-decoration{pointer-events:none}
 .lobby{scroll-margin-block:16px}
+#lanHelp{margin-top:16px;line-height:1.55;font-size:15px}
+#lanHelp summary{cursor:pointer;font-weight:700}
+#lanHelp p{margin:6px 0 10px}
+#lanAddress{width:178px;max-width:100%;letter-spacing:normal}
 .lobby input:focus-visible{outline:3px solid var(--text);outline-offset:2px}
 .lobby input:read-only{background:var(--page)}
 @media(max-height:840px) and (min-width:651px){
