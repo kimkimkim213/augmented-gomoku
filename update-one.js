@@ -34,7 +34,7 @@ CARDS.find(c=>c.id==='A099').rules='주변 여덟 칸에서 가장 많은 진영
 CARDS.find(c=>c.id==='A046').rules='같은 행 또는 열의 돌 두 개를 선택합니다. 하나는 직접 이동 가능한 체스 기물, 카피바라, 카멜레온이어야 합니다. 두 돌의 중간을 축으로 이동을 반사합니다. 상대 돌과 연결하면 다음 내 턴부터 함께 움직입니다.';
 CARDS.find(c=>c.id==='A079').details='분열 시 원래 점유 칸 중 한 칸에 일반 돌 1개가 남습니다. 폭발로 파괴되면 잔류 돌 없이 소멸합니다.';
 api.UPDATE_ONE_IDS=additions.map(c=>c[0]);
-const disabledCards=new Set(['A035','A046','A051']);
+const disabledCards=new Set(['A035','A044','A045','A046','A051','A097']);
 P.cardEnabled=function(id){return !disabledCards.has(id);};
 const old={};for(const k of ['init','stone','eligibleStone','resistance','legalMove','canUse','advancedAction','begin','finish','victory','remove','processEvent','hasAction'])old[k]=P[k];
 P.init=function(){const s=old.init.call(this);s.bonds ||= [];s.fusedBombs ||= [0,0];s.permanentPetrify ||= [0,0];s.entangledHand ||= [0,0];return s;};

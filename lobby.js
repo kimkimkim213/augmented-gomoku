@@ -195,6 +195,7 @@ function setConnecting(active){
  $('createRoom').disabled=$('joinForm').querySelector('button').disabled=active;
  $('lanAddress').readOnly=$('roomCode').readOnly=active;
 }
+$('version').onclick=()=>$('patchNotes').showModal();
 $('wifiMode').setAttribute('aria-controls','lobby');
 $('wifiMode').setAttribute('aria-expanded','false');
 $('wifiMode').onclick=()=>{
