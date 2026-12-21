@@ -72,7 +72,7 @@ const actionSummaries={A044:'두 돌을 공생으로 연결해 같은 방향과 
 card=function(id){const c=updateCard(id);
  if(id==='A003'){
   const n=game.whiteCount(windowNet()?net.player:game.s.player);
-  return {...c,description:`상대 블랙홀 흡수분 ${n}개 · 5×5 빈칸에 최대 ${Math.min(25,n)}개 방출`};
+  return {...c,description:`남은 방출량 ${n}개 · 5×5 빈칸에 최대 ${Math.min(25,n)}개 방출`};
  }
  if(actionSummaries[id]&&!(id==='A044'&&game.s.entangledHand?.[game.s.player]>0))return {...c,description:actionSummaries[id]};if(['A040','A045'].includes(id))return {...c,upgrade:true,tags:[...c.tags,'강화']};if(id==='A044'&&game.s.entangledHand?.[game.s.player]>0)return {...c,name:'얽힘',description:'두 돌을 얽힘으로 연결합니다.',rules:'직접 삭제와 버린 돌 더미 입장은 개별 판정'};if(id==='A036'&&game.s.permanentPetrify?.[game.s.player]>0)return {...c,name:'사망신고',description:'돌 하나를 영구 무생물로 바꿉니다.',rules:'강화된 석화 · 영구 적용'};return id==='A007'&&game.s.fusedBombs?.[game.s.player]>0?{...c,name:'결합 폭탄',description:'결합 폭탄을 설치합니다.',rules:'기폭장치와 합성한 폭탄입니다. 설치에 한 행동을 소비합니다.'}:c;};
 const updateMeta=cardMeta;

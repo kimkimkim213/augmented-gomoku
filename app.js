@@ -53,7 +53,7 @@ function cardBlocked(id){
  if(s.draft)return '증강 선택을 먼저 완료하세요';
  if(s.kingPending.length)return '킹을 먼저 지정하세요';
  if(!s.hands[s.player].includes(id))return '보유하지 않은 카드입니다';
- if(id==='A003')return game.canUse(id)?'':'블랙홀 삭제 수량과 빈칸이 필요합니다.';
+ if(id==='A003')return game.canUse(id)?'':'방출할 돌과 빈칸이 필요합니다.';
  if(['A004','A005','A009','A010','A012','A013','A021','A031','A095','A096'].includes(id))return game.canUse(id)?'':({A004:'행마 돌이 없습니다',A005:'상대 중력이 활성화되어야 합니다',A010:'2×2 배치 공간이 없습니다',A012:'분열할 자기 대왕 돌이 없습니다',A013:'모든 좌표가 이미 개방되었습니다',A021:s.queue.length?'버린 돌 더미 맨 앞 돌의 방출 공간이 없습니다':'버린 돌 더미가 비어 있습니다',A031:'색 반전이 이미 활성화되어 있습니다'})[id]||'설치할 빈칸이 없습니다';
  if(id==='A030')return s.six?'육목이 이미 활성화되어 있습니다':'';
  if(id==='A020')return s.objects.some(o=>o.space==='board'&&game.eligibleStone(o))?'':'체공할 돌이 없습니다';
@@ -463,7 +463,7 @@ function board(){const s=game.s,key=JSON.stringify(s),sameState=boardGame===game
 }
 function inspect(x,y){inspectPoint={x,y};const os=game.s.objects.filter(o=>game.footprint(o).some(q=>q.x===x&&q.y===y)).sort((a,b)=>b.z-a.z);$('inspect').innerHTML=`<strong>${coord({x,y})}</strong> · `+(os.length?os.map(o=>`${o.space==='air'?'체공':'z='+o.z} ${o.side===3?'양면':o.side===0?'중립':name(o.side===1?0:1)} ${label(o)||'일반 돌'} <small>(소유 ${name(o.owner)})</small>${o.expires!==undefined?' · '+Math.max(0,o.expires-game.s.turn)+'턴 남음':''}${selected==='A020'&&o.space==='board'&&game.eligibleStone(o)?` <button data-air="${o.id}">이 돌 체공</button>`:''}${selected==='A012'&&o.space==='board'&&o.kind==='giant'&&o.owner===game.s.player?` <button data-split="${o.id}">이 돌 분열</button>`:''}`).join('<br>'):'빈칸')+(game.columnOpen(x,y)?'<p>수직 개방 · 양측 착수 가능</p>':'');}
 function handle(x,y){if(windowNet()&&!netCanAct())return;if(game.s.draft||game.s.result!==null)return;const o=game.at(x,y);inspect(x,y);if(game.s.kingPending.length){const p=game.s.kingPending[0];if(windowNet()){sendNet({type:"king",target:o?.id});return;}const r=game.setKing(p,o?.id);message=r.ok?'':r.error;render();return;}
- if(selected==='A003'){center={x,y};message='중심 주변 5×5 빈칸에 무작위로 방출합니다.';render();return;}
+ if(selected==='A003'){center={x,y};message='선택한 5×5의 빈칸에 무작위로 방출합니다.';render();return;}
  if(selected==='A014'){if(!target){if(game.pushable(o)){target=o.id;message='강조된 목적지를 선택하세요. 대왕 돌은 왼쪽 위 기준점이 이동합니다.';}}else{execute({type:'card',id:selected,target,x,y});return;}render();return;}
  if(['A004','A005','A031','A095','A030'].includes(selected))return;
  if(selected){execute({type:'card',id:selected,x,y,target:o?.id});return;}

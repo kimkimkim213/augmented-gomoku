@@ -126,7 +126,7 @@ function positionStatus(x,y,id=selected){
  if(id==='A014'){if(!target)return result(game.pushable(o),'밀 수 있는 돌을 먼저 선택하세요.');const t=s.objects.find(o=>o.id===target),plan=t&&game.pushPlan(t,x-t.x,y-t.y);return result(plan&&plan.every(m=>game.transferCheck(m.o,m).ok),'막히지 않은 인접 목적지를 선택하세요.');}
  if(id==='A024')return result(game.allInValid(x,y),'이전 턴부터 열려 있고 버린 돌을 모두 쌓을 수 있는 기둥을 선택하세요.');
  if(id==='A021')return result(game.releaseSites(q).length>0,'버린 돌 더미 맨 앞 돌을 방출할 합법적인 공간이 없습니다.');
- if(id==='A003')return result(game.whiteSites(q).length>0,'블랙홀 삭제 수량과 5×5 안의 빈칸이 필요합니다.');
+ if(id==='A003')return result(game.whiteSites(q).length>0,'방출할 돌과 5×5 안의 빈칸이 필요합니다.');
  return result(true,'');
 }
 const celestialDialog=document.createElement('dialog');celestialDialog.id='celestialDialog';celestialDialog.className='choice-dialog';celestialDialog.setAttribute?.('aria-label','초신성 이후 천체 선택');celestialDialog.addEventListener('cancel',e=>e.preventDefault());document.body.append(celestialDialog);
@@ -258,7 +258,7 @@ function rewardMarks(){
 }
 function positionOverlay(){return '<g id="focusMarks">'+focusMarks()+'</g><g id="rewardMarks">'+rewardMarks()+'</g>';}
 
-cardBlocked=function(id){if(!game.cardEnabled(id))return '현재 비활성화된 증강입니다';const s=game.s;if(s.result!==null)return '대국이 종료되었습니다';if(s.draft)return '증강 선택을 먼저 완료하세요';if(s.kingPending.length||s.choice||s.reward)return '진행 중인 선택을 완료하세요';if(!s.hands[s.player].includes(id))return '현재 플레이어의 카드가 아닙니다';if(windowNet()?s.usableCards?.[id]:game.canUse(id))return '';if((id==='A019'||id==='A096')&&s.forcedPlacement)return '무생물·드라이아이스 착수 효과가 남아 있습니다.';return ({A003:game.zeroGravity()?'무중력 중 방출 불가':'상대 블랙홀의 삭제 수량과 빈칸 필요',A005:'상대 중력 활성 필요',A008:'자기 손패 폭탄 또는 대기 폭탄 필요',A012:'자기 대규모 돌 필요',A016:'자기 색 일반 돌 필요',A024:'이전 턴부터 열린 기둥과 쌓을 수 있는 버린 돌 필요',A025:'이미 바둑이 활성화되어 있습니다',A033:'발사 가능한 자기 지상 돌 필요',A034:'직전 자기 차례까지 두 행동 기록 필요',A098:'강화되지 않은 손패 알까기 필요'})[id]||'합법적인 대상 또는 공간이 없습니다';};
+cardBlocked=function(id){if(!game.cardEnabled(id))return '현재 비활성화된 증강입니다';const s=game.s;if(s.result!==null)return '대국이 종료되었습니다';if(s.draft)return '증강 선택을 먼저 완료하세요';if(s.kingPending.length||s.choice||s.reward)return '진행 중인 선택을 완료하세요';if(!s.hands[s.player].includes(id))return '현재 플레이어의 카드가 아닙니다';if(windowNet()?s.usableCards?.[id]:game.canUse(id))return '';if((id==='A019'||id==='A096')&&s.forcedPlacement)return '무생물·드라이아이스 착수 효과가 남아 있습니다.';return ({A003:game.zeroGravity()?'무중력 중 방출 불가':'방출할 돌과 빈칸 필요',A005:'상대 중력 활성 필요',A008:'자기 손패 폭탄 또는 대기 폭탄 필요',A012:'자기 대규모 돌 필요',A016:'자기 색 일반 돌 필요',A024:'이전 턴부터 열린 기둥과 쌓을 수 있는 버린 돌 필요',A025:'이미 바둑이 활성화되어 있습니다',A033:'발사 가능한 자기 지상 돌 필요',A034:'직전 자기 차례까지 두 행동 기록 필요',A098:'강화되지 않은 손패 알까기 필요'})[id]||'대상 또는 빈칸 부족';};
 resetInput=function(){cancelShotDrag();baseReset();targetNotice.hidden=true;stagedAction=null;rotation=0;endpoints=[];direction=[1,0];portalHover=null;};
 function gravityWarning(id){
  if(id!=='A004'&&id!=='A005')return '';
@@ -336,14 +336,14 @@ function useGuide(id){
  if(id==='A007'&&s.redHand[s.player]&&!s.fusedBombs?.[s.player])return '적색거성 · 3턴 뒤 3×3 폭발';
  if(id==='A036'&&s.permanentPetrify[s.player])return '선택한 돌을 영구 무생물로 변경';
  if(id==='A044'&&s.entangledHand[s.player])return target?'두 번째 돌 선택 · 이동과 상태 공유':'얽힘 · 이동과 상태를 공유할 첫 돌 선택';
- if(id==='A003')return '블랙홀 흡수분 '+game.whiteCount()+'개 · '+(center?Math.min(game.whiteCount(),game.whiteSites(center).length)+'개 무작위 방출 예정':'5×5 빈칸에 최대 '+Math.min(25,game.whiteCount())+'개 방출');
+ if(id==='A003')return '남은 방출량 '+game.whiteCount()+'개 · '+(center?Math.min(game.whiteCount(),game.whiteSites(center).length)+'개 무작위 방출 예정':'5×5 빈칸에 최대 '+Math.min(25,game.whiteCount())+'개 방출');
  if(id==='A019'||id==='A096')return '실행 후 양측 일반 착수 '+(id==='A019'?1:2)+'회씩 변경';
  if(id==='A021')return stoneLabel(s.queue[0])+' → 3×3 안 무작위 방출';
  if(id==='A024')return '아래부터 '+s.queue.map(stoneLabel).join(' → ');
  if(['A081','A082','A083'].includes(id))return '내 일반 돌 선택 · 부여 즉시 이동 가능 · 이동은 1턴';
  if(['A044','A046','A051'].includes(id))return target?({A044:'함께 움직일 두 번째 돌 선택',A046:'같은 행이나 열의 두 번째 돌 선택',A051:'인접한 두 번째 돌 선택'})[id]:'첫 돌 선택 · '+card(id).description;
  return ({
- A002:'매 턴 주변 돌 1개 삭제 · 상대 화이트홀 수량 증가',A008:'보드 폭탄 선택 또는 손패 폭탄 강화',
+ A002:'매 턴 돌 1개 흡수 · 종료 시 상대에게 화이트홀 지급',A008:'보드 폭탄 선택 또는 손패 폭탄 강화',
  A012:'큰 돌 선택 · 버섯 돌 1개, 그 외 2개로 분열',A014:target?'초록 점선으로 밀기':'밀 돌을 선택하세요',A016:target?'화살표로 진행 방향 선택':'내 일반 돌을 머리로 선택',
  A022:'상대 시야 절반 제한 · 2차례',A025:'포위된 돌 포획 · 양측 각 2차례',A030:'평면 승리 6목 · 각 3차례',A031:'각자 다음 일반 돌은 기존 돌 옆에 상대 색으로 놓기',A033:'내 돌을 끌다 놓으면 발사 · 원점 복귀 또는 Esc로 취소',
  A095:'즉시·2턴 뒤 · 버린 돌 더미 끝에 무생물 1개씩',A098:'알까기 → 당구 · 충돌 후 추가 이동',A040:'석화 1장 → 영구 석화',A045:'공생 1장 → 얽힘',A058:'폭탄 1장 → 결합 폭탄 · 합성 무료, 설치 즉시 폭발',

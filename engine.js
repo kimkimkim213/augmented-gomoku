@@ -2,7 +2,7 @@
 'use strict';
 const CARDS=[
  ['A001','회오리','2×2를 시계 방향으로 회전. 즉시 1회, 2턴 뒤 1회 발동.',['물리','이세계']],
- ['A002','블랙홀','주변 3×3에서 매 턴 돌 1개 삭제. 대상이 없으면 소멸. 상대에게 화이트홀 지급.',['천체','차원']],
+ ['A002','블랙홀','주변 3×3에서 매 턴 돌 1개 삭제. 대상이 없으면 소멸. 종료 시 흡수한 수만큼 상대에게 화이트홀 지급.',['천체','차원']],
  ['A003','화이트홀','상대 블랙홀이 삭제한 수만큼 5×5 빈칸에 돌을 무작위 방출.',['천체','차원']],
  ['A007','폭탄','3턴 뒤 중심과 상하좌우 폭발. 인접 폭탄 연쇄.',['기계']],
  ['A014','피스톤','돌을 선택하고 인접 빈칸을 선택해 한 칸 밀기. 강도 2.',['기계']],
@@ -134,7 +134,7 @@ class Game{
   const ice=id==='A096';
   s.forcedPlacement={kind:ice?'ice':'inert',left:ice?[2,2]:[1,1]};
  }
- else if(['A018','A007','A002','A009','A010'].includes(id)){const kind={A018:'capy',A007:'bomb',A002:'hole',A009:'neutron',A010:'giant'}[id],z=this.placementZ(a.x,a.y,kind);if(z===null)return this.fail('전체 영역이 비어 있거나 같은 높이로 개방되어야 합니다.');const q=this.stone(a.x,a.y,p,kind,z);if(id==='A009'){const e={type:'neutron',object:q.id,due:s.turn,remaining:3,activateNow:true};this.previewNeutron(e);s.events.push(e);}if(id==='A007')s.events.push({type:'bomb',object:q.id,due:s.turn+3});if(id==='A002'){this.grant('A003',1-p);const e={type:'hole',object:q.id,due:s.turn,activateNow:true};this.preview(e);s.events.push(e);}}
+ else if(['A018','A007','A002','A009','A010'].includes(id)){const kind={A018:'capy',A007:'bomb',A002:'hole',A009:'neutron',A010:'giant'}[id],z=this.placementZ(a.x,a.y,kind);if(z===null)return this.fail('전체 영역이 비어 있거나 같은 높이로 개방되어야 합니다.');const q=this.stone(a.x,a.y,p,kind,z);if(id==='A009'){const e={type:'neutron',object:q.id,due:s.turn,remaining:3,activateNow:true};this.previewNeutron(e);s.events.push(e);}if(id==='A007')s.events.push({type:'bomb',object:q.id,due:s.turn+3});if(id==='A002'){const e={type:'hole',object:q.id,due:s.turn,activateNow:true};this.preview(e);s.events.push(e);}}
  else if(id==='A001'){if(!this.vortexFree(a.x,a.y))return this.fail('판 안의 겹치지 않는 2×2 영역을 선택하세요.');s.events.push({type:'vortex',x:a.x,y:a.y,due:s.turn,remaining:2,activateNow:true});}
  else if(['A004','A005'].includes(id)){if(!this.canUse(id,p))return this.fail('현재 중력 조건을 충족하지 않습니다.');const type=id==='A004'?'gravity':'anti',active=s.events.find(e=>e.type===type),entry=s.gravityEntry&&s.turn<s.gravityEntry.until?s.gravityEntry:null,overlap=this.zeroGravity()||s.events.some(e=>['gravity','anti'].includes(e.type)&&e.type!==type)||entry&&entry.type!==type,until=s.turn+8;if(active){active.reapplied=true;s.gravityEntry={type,until};}else{s.events.push({type,owner:p,dy:id==='A004'?1:-1,due:s.turn+2,remaining:4});if(entry)s.gravityEntry={...entry,until};}if(overlap)s.zeroGravityUntil=until;}
  else if(id==='A095'){s.events.push({type:'kidney',owner:p,due:s.turn,remaining:2,activateNow:true});}

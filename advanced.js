@@ -22,7 +22,7 @@ for(const c of CARDS){
  if(c.id==='A016')c.description=c.description.replace('준비1턴후매턴1칸','변환 즉시 1칸, 상대 행동 이후 매턴 1칸');
 }
 for(const [id,description,rules] of [
- ['A002','주변 3×3에서 매 턴 돌 하나를 삭제합니다.','설치 즉시 시작하고 대상이 없으면 소멸합니다. 삭제 수만 상대 화이트홀에 누적됩니다.'],
+ ['A002','주변 3×3에서 매 턴 돌 하나를 삭제합니다.','설치 즉시 시작하고 대상이 없으면 소멸합니다. 종료 시 상대가 흡수한 돌 수만큼 화이트홀로 방출할 수 있습니다.'],
  ['A003','상대 블랙홀이 삭제한 수만큼 5×5 빈칸에 돌을 무작위로 방출합니다.','무생물·드라이아이스 각 30%, 카피바라 20%, 불발탄·변온동물 각 10%. 카피바라와 변온동물은 방출당 각각 최대 1개이며 이후 해당 확률은 무생물과 드라이아이스에 반씩 더합니다.'],
  ['A019','양측의 다음 일반 착수를 1회씩 무생물로 바꿉니다.','턴 무소모. 기생수에도 적용되며 드라이아이스와 중첩되지 않습니다.'],
  ['A096','양측의 다음 일반 착수를 2회씩 드라이아이스로 바꿉니다.','턴 무소모. 각 돌은 5턴 뒤 사라지며 무생물과 중첩되지 않습니다.']
@@ -83,7 +83,14 @@ P.choose=function(p,id,hide=false){this.init();const d=this.s.draft;if((id==='A0
 P.acquire=function(id,p=this.s.player){this.grant(id,p);this.log(this.s.draft?.hide?.[p]?`${p===0?'흑':'백'}: 비공개 증강 획득`:`${p===0?'흑':'백'}: ${CARDS.find(c=>c.id===id).name} 획득`);};
 P.resolveDraft=function(){const d=this.s.draft;if(d&&!d.chosen.some(x=>x===null)){for(let p=0;p<2;p++)if(d.hide?.[p])this.s.hidden[p].push(d.chosen[p]);}return old.resolveDraft.call(this);};
 P.reroll=function(p){const s=this.init(),d=s.draft;if(!d||d.chosen[p]!==null||!s.rerolls[p])return this.fail('사용 가능한 리롤권이 없습니다.');const previous=d.offers[p];(this.externalLedger ||= []).push({player:p,reroll:-1});s.rerolls[p]--;let offers;this.rerollExcluded=new Set(previous);try{offers=this.choices(p);}finally{delete this.rerollExcluded;}if(offers.length<previous.length){const rest=previous.filter(id=>!offers.includes(id));while(offers.length<previous.length&&rest.length)offers.push(rest.shift());}d.offers[p]=offers;return {ok:true};};
-P.remove=function(o){if(!o)return;this.init();if(o.kind==='snake'&&!o.snakeHead)this.cutSnake(o);const snake=this.s.snakes.find(a=>a.head===o.id);if(snake){this.s.snakes=this.s.snakes.filter(a=>a!==snake);for(const id of snake.ids.filter(id=>id!==o.id)){const t=this.s.objects.find(t=>t.id===id);if(t)old.remove.call(this,t);}for(const t of [...this.s.objects,...this.s.queue].filter(t=>t.snakeOrigin===snake.head))old.remove.call(this,t);}return old.remove.call(this,o);};
+P.remove=function(o){if(!o)return;this.init();
+ if(o.kind==='hole'&&o.absorbed>0&&this.s.objects.includes(o)){
+  const p=1-o.owner;
+  (this.s.whiteCredits||=[0,0])[p]+=o.absorbed;
+  if(!this.s.hands[p].includes('A003'))this.grant('A003',p);
+  this.log('블랙홀 종료 · '+(p===0?'흑':'백')+' 화이트홀 방출량 +'+o.absorbed);
+ }
+ if(o.kind==='snake'&&!o.snakeHead)this.cutSnake(o);const snake=this.s.snakes.find(a=>a.head===o.id);if(snake){this.s.snakes=this.s.snakes.filter(a=>a!==snake);for(const id of snake.ids.filter(id=>id!==o.id)){const t=this.s.objects.find(t=>t.id===id);if(t)old.remove.call(this,t);}for(const t of [...this.s.objects,...this.s.queue].filter(t=>t.snakeOrigin===snake.head))old.remove.call(this,t);}return old.remove.call(this,o);};
 P.cutSnake=function(o){const s=this.init(),snake=s.snakes.find(a=>a.ids.includes(o.id));if(!snake)return;const index=snake.ids.indexOf(o.id),cut=index===0?1:index;for(const id of snake.ids.slice(cut)){const t=s.objects.find(t=>t.id===id);if(t){t.kind='ice';t.side=0;t.role=null;t.expires=s.turn+5;t.snakeOrigin=snake.head;delete t.snakeHead;}}snake.ids=snake.ids.slice(0,cut);snake.links=(snake.links||[]).slice(0,Math.max(0,cut-1));};
 P.validateSnakeConnections=function(){const s=this.s;for(const snake of [...s.snakes]){for(let i=1;i<snake.ids.length;i++){const a=s.objects.find(o=>o.id===snake.ids[i-1]),b=s.objects.find(o=>o.id===snake.ids[i]);if(a&&b&&Math.abs(a.x-b.x)+Math.abs(a.y-b.y)!==1&&!s.links.some(l=>l.id===snake.links?.[i-1]?.id)){this.cutSnake(b);break;}}}};
 P.snakeStep=function(e){const s=this.s,snake=s.snakes.find(a=>a.head===e.object),head=s.objects.find(o=>o.id===e.object);if(!snake||!head)return;const v=s.events.find(v=>v.type==='vortex'&&head.x>=v.x&&head.x<v.x+2&&head.y>=v.y&&head.y<v.y+2);if(v)snake.direction=[[[1,0],[0,1]],[[0,-1],[-1,0]]][head.y-v.y][head.x-v.x];const [dx,dy]=snake.direction,pt={x:head.x+dx,y:head.y+dy};const tp=this.transferPoint(head,pt,head);if(!tp.ok){this.remove(head);return;}if(tp.link){const from={x:head.x,y:head.y,z:head.z,space:head.space},entry={...from,x:pt.x,y:pt.y};this.motionStep('approach',head.id,from,entry);this.motionStep('transfer',head.id,entry,{...from,x:tp.point.x,y:tp.point.y},true);}Object.assign(pt,tp.point);const food=this.at(pt.x,pt.y);if(food?.kind==='snake'){const other=s.snakes.find(t=>t.head!==snake.head&&t.ids.includes(food.id));if(other&&(snake.direction[0]!==other.direction[0]||snake.direction[1]!==other.direction[1])){const otherHead=s.objects.find(t=>t.id===other.head);this.remove(head);if(otherHead)this.remove(otherHead);this.log('스네이크 충돌 · 양쪽 소멸');return;}}if(!inside(pt.x,pt.y)||food&&!['normal','capy'].includes(food.kind)){this.remove(head);return;}const prev=snake.ids.map(id=>{const o=s.objects.find(o=>o.id===id);return {x:o.x,y:o.y};});if(food){this.remove(food);const tail=this.stone(prev.at(-1).x,prev.at(-1).y,head.owner,'snake');snake.ids.push(tail.id);}head.x=pt.x;head.y=pt.y;for(let i=1;i<snake.ids.length;i++){const o=s.objects.find(o=>o.id===snake.ids[i]);o.x=prev[i-1].x;o.y=prev[i-1].y;}snake.links=[tp.link&&!tp.cut?{id:tp.link}:null,...(snake.links||[])].slice(0,Math.max(0,snake.ids.length-1));if(tp.direction)snake.direction=tp.direction;if(tp.cut)this.cutSnake(head);e.due++;};
@@ -132,7 +139,7 @@ P.processEvent=function(e){const s=this.s,zero=this.zeroGravity(),o=s.objects.fi
   if(!zero&&targets.length){
    const t=targets.find(t=>t.id===e.target)||this.pick(targets);
    if(this.remove(t)){
-    (s.whiteCredits||=[0,0])[1-o.owner]++;
+    o.absorbed=(o.absorbed||0)+1;
     (s.motion||=[]).push({type:'absorb',target:t.id,x:o.x,y:o.y,moves:[]});
     this.log('블랙홀 · 돌 1개 삭제');
     this.fall();
@@ -242,7 +249,7 @@ P.chooseCelestial=function(kind){
  try{
   s.choice=null;
   const o=this.stone(c.x,c.y,c.owner,kind),e={type:kind==='hole'?'hole':'neutron',object:o.id,due:s.turn,remaining:3,activateNow:true};
-  if(kind==='hole'){delete e.remaining;this.preview(e);this.grant('A003',1-c.owner);}else this.previewNeutron(e);
+  if(kind==='hole'){delete e.remaining;this.preview(e);}else this.previewNeutron(e);
   s.events.push(e);
   if(this.pendingFinish!==undefined){const f=this.pendingFinish;delete this.pendingFinish;this.finish(f);}
   else{this.resolveImmediateEvents();this.contacts(before);this.capture();this.fall();if(!s.choice&&!this.victory())this.kings();}

@@ -77,7 +77,7 @@ window.addEventListener?.('keydown',e=>{
   if(pendingWhite===null||s.draft&&!$('overlay').open||s.choice||s.result!==null||document.querySelector?.('.match-dialog[open]'))return;
   const p=pendingWhite;pendingWhite=null;
   matchDialog((windowNet()?'':name(p)+' · ')+'화이트홀 획득',
-   '상대가 블랙홀을 설치했습니다. 흡수한 돌 수만큼 선택한 5×5 영역의 빈칸에 특수 돌을 무작위로 방출할 수 있습니다. 현재 흡수분 '+game.whiteCount(p)+'개.','확인');
+   '상대 블랙홀이 사라졌습니다. 선택한 5×5의 빈칸에 방출할 수 있는 돌은 '+game.whiteCount(p)+'개입니다.','확인');
  }
  const previousRender=render;render=function(){
   const active=document.activeElement,boardFocus=active?.dataset?.x!==undefined&&$('board').contains?.(active),controlId=$('actionbar').contains?.(active)?active?.id:null;

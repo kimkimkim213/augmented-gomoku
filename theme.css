@@ -553,3 +553,18 @@ dialog[open],.overlay>.dialog,#hand .card-back.selected,.mobile-action-dock{
  #dialogCards .draft-option>.card-details{margin-top:0;padding-block:4px}
  #overlay .draft-tools{margin-top:10px;padding-top:10px;gap:8px}
 }
+
+/* 카드와 도움말 본문 */
+#hand .card:not(.card-back) small,#dialogCards .card small,#termTip .card small{
+ font-size:14px;line-height:1.45;word-break:normal;display:block;overflow:visible;
+}
+#hand .card-back .use-guide,#hand .card-back #notice,#hand .card-back .confirmation strong,
+.card-details summary,#inspect .term-notes dl,#termTip dl,#termTip.opponent-preview:not(.side-by-side) dl{font-size:14px}
+#dialogCards .draft-option .card-details p,#hand .card-back #notice .card-details p,
+#helpDialog p,#helpDialog .legend,#helpDialog #termBook dl,#lobbyStatus,
+.dialog>p:not(.eyebrow),.choice-dialog>p,.match-dialog p,.opponent-hint{font-size:15px;line-height:1.55}
+@media(max-width:760px){
+ #hand .card:not(.card-back):has(.card-unavailable){gap:3px;padding-block:8px}
+ #hand .card:not(.card-back) .card-icon{height:48px;flex:0 0 48px;margin:0}
+ #hand .card .card-unavailable{font-size:12px;line-height:1.35;margin-top:4px}
+}
