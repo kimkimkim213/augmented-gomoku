@@ -117,9 +117,9 @@ window.addEventListener?.('keydown',e=>{
   const original=$(id).onclick;
   if(!original)continue;
   $(id).onclick=()=>{
-   if(game.s.result!==null||id==='new'&&windowNet())return original();
+   if(id==='homeButton'&&net?.connected===false||game.s.result!==null||id==='new'&&windowNet())return original();
    const current=game;
-   matchDialog(title,windowNet()?'현재 대전에서 나갑니다. 같은 탭을 새로고침하면 복귀할 수 있습니다.':'진행 중인 대국이 종료되며 현재 판을 복구할 수 없습니다.',action,()=>{
+   matchDialog(title,windowNet()?'두 사람의 연결이 끊기며 현재 대국을 복구할 수 없습니다.':'진행 중인 대국이 종료되며 현재 판을 복구할 수 없습니다.',action,()=>{
     if(game===current)original();
    });
   };

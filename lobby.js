@@ -1,13 +1,13 @@
 'use strict';
-let pollTimer=null,pollBusy=false,sessionEpoch=0;
+
 function showMatch(){
  window.scrollTo(0,0);
  $('new').disabled=false;
  $('resultNew').disabled=false;
  $('resultNew').textContent=net?'재대결 요청':'새 대국 시작';
- document.body.classList.remove('at-home');document.querySelector('.top-actions .badge').textContent=net?'Wi-Fi 2인 대전':'로컬 2인 대전';if($('helpDialog').open)closeHelp();}
+ document.body.classList.remove('at-home');document.querySelector('.top-actions .badge').textContent=net?'P2P 2인 대전':'로컬 2인 대전';if($('helpDialog').open)closeHelp();}
 function setStatus(text){$('networkStatus').textContent=text;}
-async function api(route,body,session=net){const response=await fetch('/api/'+route,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(5000)});const data=await response.json();if(!response.ok)throw Error(data.error||'서버 연결에 실패했습니다.');return data;}
+
 function acceptState(data){if(data.revision<net.revision)return;const changed=net.revision!==data.revision;Object.assign(net,{player:data.player,code:data.code,ready:data.ready,revision:data.revision,connected:true});if(changed){const physical=data.state.stats.A033.used>game.s.stats.A033.used,moving=data.state.motionId!==game.s.motionId;game.s=data.state;if(data.blindTurnLost){game.blindLossState=game.s;game.blindLossTurn=game.s.turn;}resetInput();render();if(moving&&typeof lockForMotion==='function')lockForMotion(physical);}
  if(!game.s.draft||game.s.draft.chosen[net.player]!==null)net.choiceError='';
  const s=game.s,requested=data.rematch.includes(net.player);
@@ -18,8 +18,126 @@ function acceptState(data){if(data.revision<net.revision)return;const changed=ne
  $('new').textContent=requested?'동의 대기':'재대결';
  $('resultNew').textContent=requested?'상대 동의 대기 중':data.rematch.length?'재대결 수락':'재대결 요청';
  $('lab').hidden=true;}
-async function pollState(){if(!net||pollBusy)return;pollBusy=true;const active=net;try{const d=await api('state?code='+net.code);if(net===active)acceptState(d);}catch(e){if(net===active){net.connected=false;setStatus('연결 끊김 · 재연결 중');}}finally{pollBusy=false;}}
-async function sendNet(action){if(!net||net.busy)return;net.busy=true;const active=net;try{const d=await api('action',{code:net.code,revision:net.revision,action});if(net===active){acceptState(d);if(action.type==='place')showBlindFailure(d.blindTurnLost);}}catch(e){if(net===active){if(action.type==='choose'&&game.s.draft){net.choiceError=e.message;await pollState();if(net!==active)return;}message=e.message;if(typeof rejectTarget==='function')rejectTarget(e.message);else render();setStatus(e.message);}}finally{if(net===active){net.busy=false;render();}}}
+let link=null;
+function leavePeer(reason){
+ const old=link;
+ link=null;net=null;
+ clearTimeout(old?.timer);
+ old?.peer.destroy();
+ setConnecting(false);
+ $('createRoom').textContent='방 만들기';
+ $('lobbyStatus').textContent=reason||lobbyHint;
+}
+function endPeer(reason){
+ if(net){net.connected=false;$('homeButton').click();}
+ leavePeer(reason);
+ $('lobby').hidden=false;
+ $('lobby').scrollIntoView({block:'nearest'});
+}
+function publish(l,ack=false,lost=-1){
+ const state=p=>({...matchRules.view(l.room,p),blindTurnLost:lost===p});
+ l.conn.send({...state(1),ack});
+ acceptState(state(0));
+ if(lost===0)showBlindFailure(true);
+}
+function applyPeer(l,p,{revision,action}){
+ const r=l.room;
+ let result;
+ if(revision!==r.revision&&!((action?.type==='choose'||action?.type==='reroll')&&revision===r.revision-1&&r.game.s.draft?.chosen[p]===null&&r.game.s.draft.chosen[1-p]!==null))
+  result={error:'상태가 바뀌었습니다. 다시 시도하세요.'};
+ else if(action?.type==='rematch'&&r.game.s.result!==null){
+  if(!r.rematch.includes(p))r.rematch.push(p);
+  if(r.rematch.length===2){
+   r.game=new Game();r.game.startDraft({opening:true});r.rematch=[];
+  }
+  result={ok:true};
+ }else result=matchRules.dispatch(r.game,p,action);
+ if(!result.ok){
+  if(p===1)l.conn.send({...matchRules.view(r,1),error:result.error,ack:true});
+  else peerError(result.error);
+  return;
+ }
+ r.revision++;
+ publish(l,p===1,result.blindTurnLost?p:-1);
+}
+function peerError(text){
+ if(game.s.draft)net.choiceError=text;
+ message=text;
+ if(typeof rejectTarget==='function')rejectTarget(text);
+ render();setStatus(text);
+}
+async function sendNet(action){
+ if(!net||net.busy||!link?.conn?.open)return;
+ const packet={action,revision:net.revision};
+ if(link.host)applyPeer(link,0,packet);
+ else{
+  net.busy=true;
+  link.conn.send(packet);
+  link.timer=setTimeout(()=>endPeer('응답 시간이 초과되었습니다. 새 방을 만들어 주세요.'),20000);
+ }
+}
+function startPeer(){
+ net={revision:-1,busy:false,connected:true};
+ game=new Game();lab=false;showMatch();$('networkStatus').hidden=false;
+}
+function bindPeer(l,c){
+ if(link!==l||l.conn){c.on('open',()=>c.close());return;}
+ l.conn=c;
+ const fail=()=>{if(link===l)endPeer('연결이 종료되었습니다. 새 방을 만들어 주세요.');};
+ c.on('close',fail);c.on('error',fail);
+ c.on('open',()=>{
+  if(link!==l)return;
+  clearTimeout(l.timer);
+  l.peer.disconnect();
+  startPeer();
+  if(l.host){
+   l.room={game:new Game(),code:l.code,revision:0,rematch:[]};
+   l.room.game.startDraft({opening:true});publish(l);
+  }
+ });
+ c.on('data',d=>{
+  if(link!==l||!net)return;
+  try{
+   if(l.host)applyPeer(l,1,d);
+   else{
+    if(d.ack){clearTimeout(l.timer);net.busy=false;}
+    acceptState(d);
+    if(d.error)peerError(d.error);
+    if(d.blindTurnLost)showBlindFailure(true);
+    if(d.ack)render();
+   }
+  }catch(e){console.error(e);fail();}
+ });
+}
+function enterRoom(join){
+ if(link){if(!join)leavePeer();return;}
+ if(typeof Peer==='undefined'||!window.RTCPeerConnection){
+  $('lobbyStatus').textContent='WebRTC를 지원하는 최신 브라우저에서 열어 주세요.';return;
+ }
+ const code=join?$('roomCode').value.trim():String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+ const id='agomoku-v1-'+code;
+ const peer=new Peer(join?crypto.randomUUID():id,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+ const l=link={host:!join,code,peer};
+ setConnecting(true);
+ $('createRoom').disabled=false;$('createRoom').textContent='취소';
+ $('lobbyStatus').textContent='연결 중…';
+ l.timer=setTimeout(()=>endPeer('연결 시간 초과 · 같은 Wi-Fi에서 다시 시도하세요.'),25000);
+ peer.on('error',e=>{
+  if(link===l&&!net)endPeer(e.type==='peer-unavailable'?'방을 찾지 못했습니다. 코드를 확인하세요.':e.type==='unavailable-id'?'코드가 중복됐습니다. 방을 다시 만들어 주세요.':'연결 실패 · 인터넷 연결을 확인하고 다시 시도하세요.');
+ });
+ peer.on('connection',c=>{if(!join)bindPeer(l,c);else c.close();});
+ peer.on('open',()=>{
+  if(link!==l)return;
+  if(join)bindPeer(l,peer.connect(id,{reliable:true,serialization:'json'}));
+  else{
+   clearTimeout(l.timer);
+   $('lobbyStatus').textContent='방 코드 '+code+' · 상대방 입장 대기 중';
+   l.timer=setTimeout(()=>endPeer('대기 시간이 만료됐습니다. 방을 다시 만들어 주세요.'),300000);
+  }
+ });
+}
+
+
 function netDraft(){const d=game.s.draft;$('overlay').hidden=!d;if(!d)return;const p=net.player,chosen=d.chosen[p]!==null;$('dialogTitle').textContent=chosen?'상대방 선택 대기':`${name(p)}의 증강 선택`;
  if(!chosen&&net.choiceError)$('dialogTitle').textContent+=' · '+net.choiceError;
  revealed=!chosen;
@@ -28,29 +146,6 @@ const lobbyHint=$('lobbyStatus').textContent;
 function setConnecting(active){
  $('createRoom').disabled=$('joinForm').querySelector('button').disabled=active;
  $('roomCode').readOnly=active;
-}
-async function enterRoom(join){
- if($('createRoom').disabled)return;
- const epoch=++sessionEpoch;
- setConnecting(true);
- $('lobbyStatus').textContent='연결 중…';
- let d;
- try{
-  d=await api(join?'join':'create',join?{code:$('roomCode').value.trim()}:{});
- }catch(e){
-  if(epoch!==sessionEpoch)return;
-  $('lobbyStatus').textContent=e.name==='TimeoutError'?'연결 시간이 초과됐습니다. 다시 시도하세요.':
-   e instanceof TypeError||e instanceof SyntaxError?'서버에 연결할 수 없습니다. 접속 주소와 Wi-Fi를 확인하세요.':e.message;
-  if(join&&document.body.classList.contains('at-home'))$('roomCode').select();
-  return;
- }finally{
-  setConnecting(false);
-  if(epoch!==sessionEpoch||d)$('lobbyStatus').textContent=lobbyHint;
- }
- if(epoch!==sessionEpoch)return;
- net={token:d.token,revision:-1,busy:false,connected:true};
- try{sessionStorage.setItem('gomoku-room',JSON.stringify({token:net.token,code:d.code}));}catch{}
- game=new Game();showMatch();$('networkStatus').hidden=false;acceptState(d);pollTimer=setInterval(pollState,650);
 }
 $('wifiMode').setAttribute('aria-controls','lobby');
 $('wifiMode').setAttribute('aria-expanded','false');
@@ -62,7 +157,7 @@ $('wifiMode').onclick=()=>{
 };
 $('createRoom').onclick=()=>enterRoom(false);
 $('joinForm').onsubmit=e=>{e.preventDefault();if(!net)enterRoom(true);};
-$('localMode').onclick=()=>{sessionEpoch++;net=null;clearInterval(pollTimer);game=new Game();game.startDraft({opening:true});revealed=false;lab=false;resetInput();$('networkStatus').hidden=true;$('lab').hidden=false;$('new').textContent='새 대국';showMatch();
+$('localMode').onclick=()=>{leavePeer();game=new Game();game.startDraft({opening:true});revealed=false;lab=false;resetInput();$('networkStatus').hidden=true;$('lab').hidden=false;$('new').textContent='새 대국';showMatch();
  if(!helpSeen){
   const current=game;
   $('helpDialog').addEventListener('close',()=>{
@@ -70,4 +165,4 @@ $('localMode').onclick=()=>{sessionEpoch++;net=null;clearInterval(pollTimer);gam
   },{once:true});
   openHelp();
  }else render();};
-$('homeButton').onclick=()=>{sessionEpoch++;clearInterval(pollTimer);net=null;document.body.classList.add('at-home');$('overlay').hidden=true;for(const id of ['overlay','helpDialog','resultDialog'])if($(id).open)$(id).close();};
+$('homeButton').onclick=()=>{leavePeer();document.body.classList.add('at-home');$('overlay').hidden=true;for(const id of ['overlay','helpDialog','resultDialog'])if($(id).open)$(id).close();};
