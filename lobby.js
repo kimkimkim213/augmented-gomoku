@@ -86,7 +86,7 @@ function enterRoom(join,retries=0){
  if(!/^[1-9]\d{5}$/.test(code)){
   $('lobbyStatus').textContent='6자리 방 코드를 확인하세요.';return;
  }
- const l=link={ruleset:$('ruleset').value,host:!join,code};
+ const l=link={ruleset:selectedRule,host:!join,code};
  setConnecting(true);
  $('createRoom').disabled=false;$('createRoom').textContent='취소';
  $('lobbyStatus').textContent='대전 서버 연결 중…';
@@ -151,20 +151,53 @@ function netDraft(){const d=game.s.draft;$('overlay').hidden=!d;if(!d)return;con
 const lobbyHint=$('lobbyStatus').textContent;
 function setConnecting(active){
  $('createRoom').disabled=$('joinForm').querySelector('button').disabled=active;
- $('ruleset').disabled=$('roomCode').readOnly=active;
+ $('roomCode').readOnly=active;
 }
 $('version').onclick=()=>$('patchNotes').showModal();
-$('wifiMode').setAttribute('aria-controls','lobby');
-$('wifiMode').setAttribute('aria-expanded','false');
-$('wifiMode').onclick=()=>{
- $('lobby').hidden=false;
- $('wifiMode').setAttribute('aria-expanded','true');
- $('roomCode').focus();
- $('lobby').scrollIntoView({block:'nearest'});
+let selectedRule='classic',networkMode=false;
+const modeDialog=$('modeDialog');
+const modeDescriptions={
+ classic:'손패에 시간 제한이 없습니다. 원하는 순간까지 증강을 아껴 두세요.',
+ timed:'내 차례가 끝날 때마다 손패 수명이 1씩 줄어듭니다. 일반 6 · 희귀 5 · 영웅 4 · 전설 3차례 후 만료됩니다.'
 };
-$('createRoom').onclick=()=>enterRoom(false);
+function openModes(network){
+ networkMode=network;
+ $('modeTitle').textContent=network?'기기 간 대전':'한 화면 대전';
+ $('modePrompt').textContent=network?'모드를 골라 방을 만들거나, 받은 코드로 참가하세요.':'플레이할 모드를 선택하세요.';
+ $('joinByCode').hidden=!network;
+ modeDialog.showModal();
+ $('modeOptions').firstElementChild.focus({preventScroll:true});
+}
+function showRoomControls(){
+ $('lobby').hidden=false;
+ $('lobby').scrollIntoView({block:'nearest'});
+}
+for(const [value,label] of Object.entries(Gomoku.rulesets)){
+ const button=document.createElement('button');
+ button.className='mode-card'+(value==='timed'?' dark':'');
+ button.dataset.mode=value;
+ button.innerHTML='<strong>'+label+' 모드 <b aria-hidden="true">↗</b></strong><span>'+modeDescriptions[value]+'</span>';
+ button.onclick=()=>{
+  selectedRule=value;
+  modeDialog.close();
+  if(!networkMode)return startLocal();
+  showRoomControls();
+  enterRoom(false);
+ };
+ $('modeOptions').append(button);
+}
+$('modeClose').onclick=()=>modeDialog.close();
+$('joinByCode').onclick=()=>{
+ modeDialog.close();
+ showRoomControls();
+ $('roomCode').focus();
+};
+for(const id of ['wifiMode','localMode','createRoom'])$(id).setAttribute('aria-haspopup','dialog');
+$('localMode').onclick=()=>openModes(false);
+$('wifiMode').onclick=()=>link?showRoomControls():openModes(true);
+$('createRoom').onclick=()=>link?leavePeer():openModes(true);
 $('joinForm').onsubmit=e=>{e.preventDefault();if(!net)enterRoom(true);};
-$('localMode').onclick=()=>{leavePeer();game=new Game().configure($('ruleset').value,true);game.startDraft({opening:true});revealed=false;lab=false;resetInput();$('networkStatus').hidden=true;$('lab').hidden=false;$('new').textContent='새 대국';showMatch();
+function startLocal(){leavePeer();game=new Game().configure(selectedRule,true);game.startDraft({opening:true});revealed=false;lab=false;resetInput();$('networkStatus').hidden=true;$('lab').hidden=false;$('new').textContent='새 대국';showMatch();
  if(!helpSeen){
   const current=game;
   $('helpDialog').addEventListener('close',()=>{
@@ -172,11 +205,4 @@ $('localMode').onclick=()=>{leavePeer();game=new Game().configure($('ruleset').v
   },{once:true});
   openHelp();
  }else render();};
-$('homeButton').onclick=()=>{leavePeer();document.body.classList.add('at-home');$('overlay').hidden=true;for(const id of ['overlay','helpDialog','resultDialog'])if($(id).open)$(id).close();};
-for(const [value,label] of Object.entries(Gomoku.rulesets))$('ruleset').add(new Option(label,value));
-$('ruleset').onchange=()=>{
- $('ruleHint').textContent=$('ruleset').value==='timed'
-  ?'내 차례가 끝나면 손패 수명 −1 · 일반 6 / 희귀 5 / 영웅 4 / 전설 3차례. 0이면 소멸하며 설치한 돌은 유지됩니다.'
-  :'손패 수명 제한 없음 · 높은 등급일수록 드물게 등장합니다.';
-};
-$('ruleset').onchange();
+$('homeButton').onclick=()=>{leavePeer();$('lobby').hidden=true;document.body.classList.add('at-home');$('overlay').hidden=true;for(const id of ['overlay','helpDialog','resultDialog'])if($(id).open)$(id).close();};
