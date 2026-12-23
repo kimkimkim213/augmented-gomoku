@@ -77,14 +77,14 @@ class Game{
  if(id==='A018')return Array.from({length:225},(_,i)=>this.placementZ(i%15,Math.floor(i/15),'capy')).some(z=>z!==null);
  return es.length>0;
  }
- grant(id,p=this.s.player){const c=CARDS.find(c=>c.id===id);if(!c)throw Error('Unknown card');for(const t of c.tags)this.s.tags[t]=(this.s.tags[t]||0)+1;if(id==='A017')this.s.parasite[p]++;else this.s.hands[p].push(id);}
+ grant(id,p=this.s.player){const c=CARDS.find(c=>c.id===id);if(!c)throw Error('Unknown card');if(id==='A017')this.s.parasite[p]++;else this.s.hands[p].push(id);}
  acquire(id,p=this.s.player){this.grant(id,p);this.log(`${p===0?'흑':'백'}: ${CARDS.find(c=>c.id===id).name} 획득`);}
  fail(t){return {ok:false,error:t};}
  available(id,p=this.s.player){return id!=='A003'&&!(this.s.hands[p].includes(id)&&id!=='A017')&&this.canUse(id,p);}
  vortexFree(x,y){return inside(x,y)&&inside(x+1,y+1)&&!this.s.events.some(e=>e.type==='vortex'&&Math.abs(e.x-x)<2&&Math.abs(e.y-y)<2);}
  hasVortexSpace(){for(let y=0;y<14;y++)for(let x=0;x<14;x++)if(this.vortexFree(x,y))return true;return false;}
  canRole(o,p){return o&&o.space==='board'&&o.z===0&&o.kind==='normal'&&o.owner===p&&o.side===(1<<p)&&!o.role&&!o.king;}
- choices(p){const pool=CARDS.filter(c=>this.available(c.id,p)),a=[];while(pool.length&&a.length<3){const w=pool.map(c=>c.weight*(1+.1*Math.min(5,Math.max(0,...c.tags.map(t=>this.s.tags[t]||0)))));let r=this.random()*w.reduce((a,b)=>a+b,0),i=0;while(i<w.length-1&&r>=w[i])r-=w[i++];const c=pool.splice(i,1)[0];a.push(c.id);this.s.stats[c.id].offered++;}return a;}
+ choices(p){const pool=CARDS.filter(c=>this.available(c.id,p)),a=[];while(pool.length&&a.length<3){const w=pool.map(c=>c.weight);let r=this.random()*w.reduce((a,b)=>a+b,0),i=0;while(i<w.length-1&&r>=w[i])r-=w[i++];const c=pool.splice(i,1)[0];a.push(c.id);this.s.stats[c.id].offered++;}return a;}
  startDraft({opening=false}={}){if(!opening)this.s.counts=this.s.counts.map(n=>n-3);this.s.draft={...(opening?{opening:true}:{}),offers:[this.choices(0),this.choices(1)],chosen:[null,null]};for(let p=0;p<2;p++)if(!this.s.draft.offers[p].length)this.s.draft.chosen[p]='skip';this.log('공동 드래프트: 각자 비공개 선택');this.resolveDraft();}
  choose(p,id){const d=this.s.draft;if(!d||d.chosen[p]!==null||!d.offers[p].includes(id))return this.fail('선택할 수 없는 카드입니다.');d.chosen[p]=id;this.resolveDraft();return {ok:true};}
  resolveDraft(){const d=this.s.draft;if(!d||d.chosen.some(x=>x===null))return;for(let p=0;p<2;p++)if(d.chosen[p]!=='skip'){this.s.stats[d.chosen[p]].selected++;this.acquire(d.chosen[p],p);}this.applyLifeChanges(d);this.s.draft=null;if(!d.opening)this.advance();}

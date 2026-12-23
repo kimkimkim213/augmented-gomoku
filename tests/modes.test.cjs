@@ -55,3 +55,20 @@ test('무소모 카드는 다른 손패의 수명을 줄이지 않음',()=>{
  assert.equal(g.s.turn,1);
  assert.deepEqual(g.s.life[0],{A010:3});
 });
+test('태그는 분류로만 유지하고 기존 태그 누적값도 추첨에 반영하지 않음',()=>{
+ for(const mode of ['classic','timed']){
+  const g=new Game(7).configure(mode,false);
+  g.grant('A002',1);
+  g.grant('A023',1);
+  assert.deepEqual(g.s.tags,{});
+  assert.ok(CARDS.find(c=>c.id==='A002').tags.includes('천체'));
+  g.s.tags={'천체':5};
+  g.available=id=>id==='A002'||id==='A010';
+  g.random=()=>0.55;
+  assert.deepEqual(g.choices(0),['A010','A002']);
+ }
+});
+test('등급별 추첨 가중치와 기존 수명 유지',()=>{
+ const tiers={일반:[100,6],희귀:[75,5],영웅:[55,4],전설:[35,3]};
+ for(const c of CARDS)assert.deepEqual([c.weight,c.life],tiers[c.tier],c.id);
+});
