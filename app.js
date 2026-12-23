@@ -11,7 +11,15 @@ let card=id=>CARDS.find(c=>c.id===id);
 let originalCard=card;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cardDescriptionHTML=text=>globalThis.cardTermHTML?globalThis.cardTermHTML(text):esc(text);
+function tierLabel(id,p){
+ const c=CARDS.find(x=>x.id===id),s=game.s;
+ const immediate=c.instant||['A017','A023','A008','A040','A045','A058','A098'].includes(id);
+ const life=s.life?(immediate?' · 즉시':(' · '+(p==null?c.life:s.life[p][id])+'차례')):'';
+ return '<span class="tier" data-tier="'+c.tier+'">'+c.tier+life+'</span>';
+}
 const cardVisuals={
+ A100:['내 손패','즉시','<circle cx="18" cy="18" r="14"/><path d="M10 18h16M18 10v16"/>'],
+ A101:['상대 손패','즉시','<circle cx="18" cy="18" r="14"/><path d="M10 18h16"/>'],
  A004:['행마 돌 · 아래로','2턴마다 · 총 4회','<path d="M8 4v24l-5-5m5 5 5-5M24 4v24l-5-5m5 5 5-5"/>'],
  A005:['중력 반대 방향','2턴마다 · 총 4회','<path d="M8 32V8l-5 5m5-5 5 5M24 32V8l-5 5m5-5 5 5"/>'],
  A009:['5×5 → 3×3','즉시 · 총 3회','<circle cx="18" cy="18" r="5"/><path d="M3 3l9 9m-6 0h6V6m21 27-9-9m6 0h-6v6M3 33l9-9m-6 0h6v6M33 3l-9 9m6 0h-6V6"/>'],
@@ -46,7 +54,7 @@ function cardMeta(id){
 function cardFace(c,art,meta){
  return `${art}<strong>${esc(c.name)}</strong><small>${cardDescriptionHTML(c.description)}</small>${meta}`;
 }
-function draftCard(id,p){const c=card(id);return `<div class="draft-option"><button class="card ${c.upgrade?'upgrade-card':''}" data-choice="${id}" data-player="${p}">${cardFace(c,cardArt(id),cardMeta(id))}</button><details class="card-details"><summary aria-label="상세 규칙 · ${esc(c.name)}">상세 규칙</summary><p>${esc(c.rules)}</p><p>${esc(c.details)}</p></details></div>`;}
+function draftCard(id,p){const c=card(id);return `<div class="draft-option"><button class="card ${c.upgrade?'upgrade-card':''}" data-choice="${id}" data-player="${p}">${cardFace(c,cardArt(id)+tierLabel(id),cardMeta(id))}</button><details class="card-details"><summary aria-label="상세 규칙 · ${esc(c.name)}">상세 규칙</summary><p>${esc(c.rules)}</p><p>${esc(c.details)}</p></details></div>`;}
 function cardBlocked(id){
  const s=game.s;
  if(s.result!==null)return '대국이 종료되었습니다';
@@ -526,11 +534,11 @@ function render(){const s=game.s;pendingBoardDialog=null;board();
  $('notice').textContent=s.result!==null?'대국이 끝났습니다. 기록을 저장하거나 새 대국을 시작하세요.':s.kingPending.length?`${name(s.kingPending[0])}: 킹으로 지정할 자기 일반 돌을 선택하세요. 킹을 잃으면 내 체스 기물이 모두 이동 능력을 잃습니다.`:message||(!selected&&!target&&s.ghost?.[s.player]?'기존 돌 옆(대각선 포함)에 상대 색으로 놓으세요. 인접 칸이 없으면 자유롭게 놓으세요.':selected?`${card(selected).name} · ${card(selected).description}`:'');
  $('ruleStrip').innerHTML=`<span class="rule-pill ${s.six?'changed':''}">평면 ${s.six?'6':'5'}목 승리</span><span class="rule-pill">수직 5목 승리</span>${s.six?`<span class="rule-pill changed">육목 종료까지 흑 ${s.six[0]} · 백 ${s.six[1]}차례</span>`:''}`;
  if(s.forcedPlacement){const {kind,left}=s.forcedPlacement;$('ruleStrip').innerHTML+='<span class="rule-pill changed">'+(kind==='ice'?'드라이아이스':'무생물')+' 착수 · 흑 '+left[0]+'회 / 백 '+left[1]+'회 남음</span>';}
- const handPlayer=windowNet()?net.player:s.player;$('handOwner').textContent=name(handPlayer)+' · '+s.hands[handPlayer].length+'장';const ids=[...new Set(s.hands[handPlayer])];$('hand').innerHTML=ids.length?ids.map(id=>`<button class="card ${card(id).upgrade?'upgrade-card':''} ${selected===id?'selected':''}" data-card="${id}" aria-pressed="${selected===id}" ${cardBlocked(id)?`disabled aria-disabled="true" title="${esc(cardBlocked(id))}"`: ''}>${cardArt(id)}<strong>${s.hidden?.[handPlayer]?.includes(id)?`<span class="private-mark">은닉 ×${s.hidden[handPlayer].filter(t=>t===id).length}</span>`:""}${card(id).name}${s.hands[handPlayer].filter(x=>x===id).length>1?' ×'+s.hands[handPlayer].filter(x=>x===id).length:''}</strong><small>${cardDescriptionHTML(card(id).description)}</small>${cardMeta(id)}${cardBlocked(id)?`<span class="card-unavailable">${esc(cardBlocked(id))}</span>`:''}</button>`).join(''):'';
+ const handPlayer=windowNet()?net.player:s.player;$('handOwner').textContent=(s.life?'시한부 · ':'')+name(handPlayer)+' · '+s.hands[handPlayer].length+'장';const ids=[...new Set(s.hands[handPlayer])];$('hand').innerHTML=ids.length?ids.map(id=>`<button class="card ${card(id).upgrade?'upgrade-card':''} ${selected===id?'selected':''}" data-card="${id}" aria-pressed="${selected===id}" ${cardBlocked(id)?`disabled aria-disabled="true" title="${esc(cardBlocked(id))}"`: ''}>${cardArt(id)}${tierLabel(id,handPlayer)}<strong>${s.hidden?.[handPlayer]?.includes(id)?`<span class="private-mark">은닉 ×${s.hidden[handPlayer].filter(t=>t===id).length}</span>`:""}${card(id).name}${s.hands[handPlayer].filter(x=>x===id).length>1?' ×'+s.hands[handPlayer].filter(x=>x===id).length:''}</strong><small>${cardDescriptionHTML(card(id).description)}</small>${cardMeta(id)}${cardBlocked(id)?`<span class="card-unavailable">${esc(cardBlocked(id))}</span>`:''}</button>`).join(''):'';
  const opponent=1-handPlayer,publicHand=windowNet()?(s.publicHands?.[opponent]||[]):game.visibleHand(opponent),publicIds=[...new Set(publicHand.filter(Boolean))],hiddenCount=publicHand.filter(id=>id===null).length;
  $('opponentHandCount').textContent=name(opponent)+' · '+publicHand.length+'장';
  const copies=n=>n>1?'<b>×'+n+'</b>':'';
- $('opponentHand').innerHTML=publicIds.map(id=>'<div class="opponent-card" data-glossary-card="'+id+'" tabindex="0"><span>'+esc(originalCard(id).name)+'</span>'+copies(publicHand.filter(c=>c===id).length)+'</div>').join('')+(hiddenCount?'<div class="opponent-card concealed"><span>비공개 증강</span>'+copies(hiddenCount)+'</div>':'')||(windowNet()&&!s.publicHands?'<p class="muted">서버 업데이트 후 표시됩니다.</p>':'');
+ $('opponentHand').innerHTML=publicIds.map(id=>'<div class="opponent-card" data-glossary-card="'+id+'" tabindex="0"><span>'+esc(originalCard(id).name)+'</span>'+tierLabel(id,opponent)+copies(publicHand.filter(c=>c===id).length)+'</div>').join('')+(hiddenCount?'<div class="opponent-card concealed"><span>비공개 증강</span>'+copies(hiddenCount)+'</div>':'')||(windowNet()&&!s.publicHands?'<p class="muted">서버 업데이트 후 표시됩니다.</p>':'');
  const ongoing=[];
  for(const [key,title] of [['six','육목'],['go','바둑'],['ghost','색 반전']])if(s[key])ongoing.push(title+' · 흑 '+s[key][0]+' / 백 '+s[key][1]);
  if(s.blind?.[handPlayer])ongoing.push('시야 제한 '+s.blind[handPlayer].remaining+'차례');
@@ -545,7 +553,7 @@ function render(){const s=game.s;pendingBoardDialog=null;board();
  $('stats').innerHTML='<table><thead><tr><th>카드</th><th>후보 등장</th><th>선택</th><th>사용 / 발동</th></tr></thead><tbody>'+CARDS.map(c=>`<tr><td>${c.name}</td><td>${s.stats[c.id].offered}</td><td>${s.stats[c.id].selected}</td><td>${s.stats[c.id].used}</td></tr>`).join('')+'</tbody></table>';
  if(inspectPoint)inspect(inspectPoint.x,inspectPoint.y);paintPreview();draft();resultModal();
 }
-function draft(){if(windowNet()){netDraft();return;}const d=game.s.draft;$('overlay').hidden=!d;if(!d)return;const p=d.chosen[0]===null?0:1;$('dialogTitle').textContent=`${name(p)}의 증강 선택`;$('reveal').hidden=revealed;$('dialogCards').innerHTML=revealed?d.offers[p].map(id=>draftCard(id,p)).join(''):'';}
+function draft(){if(windowNet()){netDraft();return;}const d=game.s.draft;$('overlay').hidden=!d;if(!d)return;const p=d.chosen[0]===null?0:1;$('dialogTitle').textContent=`${game.s.life?"시한부 · ":""}${name(p)}의 증강 선택`;$('reveal').hidden=revealed;$('dialogCards').innerHTML=revealed?d.offers[p].map(id=>draftCard(id,p)).join(''):'';}
 document.addEventListener('click',e=>{const hit=e.target.closest('[data-x]');if(hit){const x=+hit.dataset.x,y=+hit.dataset.y;if(inputType==='touch'&&!['A010','A011','A018'].includes(selected)&&(selected||target)&&(!touchPoint||touchPoint.x!==x||touchPoint.y!==y)){touchPoint={x,y};updatePreview(x,y);return;}touchPoint=null;return handle(x,y);}const c=e.target.closest('[data-card]');if(c){if(cardBlocked(c.dataset.card))return;resetInput();selected=c.dataset.card;render();return;}const choice=e.target.closest('[data-choice]');if(choice){if(windowNet()){sendNet({type:"choose",id:choice.dataset.choice});return;}game.choose(+choice.dataset.player,choice.dataset.choice);revealed=false;render();return;}const split=e.target.closest('[data-split]');if(split)return execute({type:'card',id:'A012',target:+split.dataset.split});const air=e.target.closest('[data-air]');if(air)return execute({type:'card',id:'A020',target:+air.dataset.air});if(e.target.id==='cancel')cancelSelection();if(e.target.id==='activate'&&selected)execute({type:'card',id:selected});if(e.target.id==='release')execute({type:'card',id:'A003',...center});});
  $('board').addEventListener('pointerover',e=>{if(e.target.dataset.x!==undefined)updatePreview(+e.target.dataset.x,+e.target.dataset.y);});$('board').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset.x!==undefined){e.preventDefault();touchPoint=null;inputType='keyboard';const raw={x:+e.target.dataset.x,y:+e.target.dataset.y};if(typeof inspectionMode!=='undefined'&&inspectionMode)inspect(raw.x,raw.y);else{const q=typeof placementPoint==='function'?placementPoint(raw):raw;handle(q.x,q.y);}}});
  $('board').addEventListener('pointerdown',e=>{inputType=e.pointerType||'mouse';});
@@ -559,7 +567,7 @@ document.addEventListener('click',e=>{const hit=e.target.closest('[data-x]');if(
   if(id)document.querySelector?.(`#hand [data-card="${id}"]`)?.focus?.({preventScroll:true});
  }
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('helpDialog').open&&!game.s.draft){cancelSelection();}});
- $('reveal').onclick=()=>{revealed=true;draft();};$('new').onclick=()=>{if(windowNet()){sendNet({type:'rematch'});return;}game=new Game();game.startDraft({opening:true});revealed=false;lab=false;resetInput();render();};
+ $('reveal').onclick=()=>{revealed=true;draft();};$('new').onclick=()=>{if(windowNet()){sendNet({type:'rematch'});return;}game=new Game().configure(game.s.ruleset||"classic",true);game.startDraft({opening:true});revealed=false;lab=false;resetInput();render();};
  $('export').onclick=()=>{const blob=new Blob([JSON.stringify({mode:lab?'sandbox':'match',exportedAt:new Date().toISOString(),state:game.s},null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='augmented-gomoku-match.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
  $('lab').onclick=()=>{if(windowNet())return;if($('helpDialog').open)closeHelp();game=new Game(20261111);lab=true;for(const [x,y,p] of [[5,5,0],[6,5,1],[5,6,1],[6,6,0],[8,7,0],[9,7,1],[7,9,0],[8,9,1]])game.stone(x,y,p);for(let p=0;p<2;p++)for(const c of CARDS)game.grant(c.id,p);game.log('테스트 배치 · 모든 카드 지급 (정규 획득 통계 제외)');resetInput();render();};
 $('resultNew').onclick=()=>{if(game.s.result!==null)$('new').onclick();};

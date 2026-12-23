@@ -16,10 +16,6 @@ body.at-home{display:block;height:auto;overflow:auto}
 #patchNotes strong{display:block;margin-bottom:3px}
 @media(max-width:460px){#version{font-size:12px;padding:8px}.home-nav strong{letter-spacing:0;font-size:14px}}
 .lobby{scroll-margin-block:16px}
-#lanHelp{margin-top:16px;line-height:1.55;font-size:15px}
-#lanHelp summary{cursor:pointer;font-weight:700}
-#lanHelp p{margin:6px 0 10px}
-#lanAddress{width:178px;max-width:100%;letter-spacing:normal}
 .lobby input:focus-visible{outline:3px solid var(--text);outline-offset:2px}
 .lobby input:read-only{background:var(--page)}
 @media(max-height:840px) and (min-width:651px){
@@ -40,3 +36,11 @@ body.at-home{display:block;height:auto;overflow:auto}
  .lobby input{width:100%;min-width:0;font-size:16px;letter-spacing:.06em}
  .lobby button{min-height:46px}
 }
+.rule-picker{display:grid;gap:6px;margin:16px 0;font-size:14px;line-height:1.5}
+.rule-picker label{font-weight:800}
+.rule-picker select{margin-left:8px;padding:7px 24px 7px 12px;border:1px solid #989c92;border-radius:8px;background:white;color:#172c26;font:inherit}
+.rule-picker small{color:#53615c}
+.tier{display:inline-block;width:fit-content;padding:2px 6px;border-radius:5px;font-size:12px;font-weight:800;line-height:1.4;background:#e7ece9;color:#354e44}
+.tier[data-tier="희귀"]{background:#dceeff;color:#125492}
+.tier[data-tier="영웅"]{background:#efe2ff;color:#65379b}
+.tier[data-tier="전설"]{background:#ffe7b9;color:#853c00}

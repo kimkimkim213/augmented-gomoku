@@ -39,11 +39,13 @@ P.cardEnabled=function(id){return !disabledCards.has(id);};
 const old={};for(const k of ['init','stone','eligibleStone','resistance','legalMove','canUse','advancedAction','begin','finish','victory','remove','processEvent','hasAction'])old[k]=P[k];
 P.init=function(){const s=old.init.call(this);s.bonds ||= [];s.fusedBombs ||= [0,0];s.permanentPetrify ||= [0,0];s.entangledHand ||= [0,0];return s;};
 // Draft upgrades enhance a held card immediately without taking an action.
+api.upgradeFields={};
 const draftUpgrades={A008:['A007','redHand'],A098:['A033','upgraded'],A040:['A036','permanentPetrify'],A045:['A044','entangledHand'],A058:['A007','fusedBombs']};
 P.plainBombCount=function(p=this.s.player){
  const s=this.init();
  return s.hands[p].filter(id=>id==='A007').length-s.redHand[p]-s.fusedBombs[p];
 };
+for(const [base,field] of Object.values(draftUpgrades))(api.upgradeFields[base] ||= []).push(field);
 const availableBeforeUpgrade=P.available,acquireBeforeUpgrade=P.acquire;
 P.available=function(id,p=this.s.player){const spec=draftUpgrades[id],s=this.init();if(spec&&(spec[0]==='A007'?this.plainBombCount(p)<=0:s.hands[p].filter(x=>x===spec[0]).length<=s[spec[1]][p]))return false;return availableBeforeUpgrade.call(this,id,p);};
 P.acquire=function(id,p=this.s.player){const spec=draftUpgrades[id];if(!spec)return acquireBeforeUpgrade.call(this,id,p);const s=this.init();if(spec[0]==='A007'?this.plainBombCount(p)<=0:s.hands[p].filter(x=>x===spec[0]).length<=s[spec[1]][p])throw Error('No held card to upgrade: '+id);acquireBeforeUpgrade.call(this,id,p);s.hands[p].splice(s.hands[p].lastIndexOf(id),1);s[spec[1]][p]++;s.stats[id].used++;};

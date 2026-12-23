@@ -5,14 +5,14 @@ function showMatch(){
  $('new').disabled=false;
  $('resultNew').disabled=false;
  $('resultNew').textContent=net?'재대결 요청':'새 대국 시작';
- document.body.classList.remove('at-home');document.querySelector('.top-actions .badge').textContent=net?'P2P 2인 대전':'로컬 2인 대전';if($('helpDialog').open)closeHelp();}
+ document.body.classList.remove('at-home');document.querySelector('.top-actions .badge').textContent=net?'온라인 2인 대전':'로컬 2인 대전';if($('helpDialog').open)closeHelp();}
 function setStatus(text){$('networkStatus').textContent=text;}
 
 function acceptState(data){if(data.revision<net.revision)return;const changed=net.revision!==data.revision;Object.assign(net,{player:data.player,code:data.code,ready:data.ready,revision:data.revision,connected:true});if(changed){const physical=data.state.stats.A033.used>game.s.stats.A033.used,moving=data.state.motionId!==game.s.motionId;game.s=data.state;if(data.blindTurnLost){game.blindLossState=game.s;game.blindLossTurn=game.s.turn;}resetInput();render();if(moving&&typeof lockForMotion==='function')lockForMotion(physical);}
  if(!game.s.draft||game.s.draft.chosen[net.player]!==null)net.choiceError='';
  const s=game.s,requested=data.rematch.includes(net.player);
  const phase=!net.ready?'상대 입장 대기':requested?'재대결 동의 대기':data.rematch.length?'상대가 재대결 요청':s.result!==null?'대국 종료':s.draft?(s.draft.chosen[net.player]===null?'증강 선택':'상대방 선택 대기'):(s.kingPending[0]??s.player)===net.player?'내 차례':'상대 차례';
- setStatus(`방 ${net.code} · 나: ${name(net.player)} · ${phase}`);
+ setStatus(`방 ${net.code} · ${Gomoku.rulesets[s.ruleset]||"기본"} · 나: ${name(net.player)} · ${phase}`);
  $('new').disabled=s.result===null||requested;
  $('resultNew').disabled=requested;
  $('new').textContent=requested?'동의 대기':'재대결';
@@ -23,7 +23,7 @@ function leavePeer(reason){
  const old=link;
  link=null;net=null;
  clearTimeout(old?.timer);
- old?.peer.destroy();
+ old?.socket?.close();
  setConnecting(false);
  $('createRoom').textContent='방 만들기';
  $('lobbyStatus').textContent=reason||lobbyHint;
@@ -48,7 +48,7 @@ function applyPeer(l,p,{revision,action}){
  else if(action?.type==='rematch'&&r.game.s.result!==null){
   if(!r.rematch.includes(p))r.rematch.push(p);
   if(r.rematch.length===2){
-   r.game=new Game();r.game.startDraft({opening:true});r.rematch=[];
+   r.game=new Game().configure(l.ruleset,false);r.game.startDraft({opening:true});r.rematch=[];
   }
   result={ok:true};
  }else result=matchRules.dispatch(r.game,p,action);
@@ -80,111 +80,69 @@ function startPeer(){
  net={revision:-1,busy:false,connected:true};
  game=new Game();lab=false;showMatch();$('networkStatus').hidden=false;
 }
-function privateIPv4(value){
- const parts=value.split('.');
- if(parts.length!==4||parts.some(x=>!/^(0|[1-9][0-9]{0,2})$/.test(x)||Number(x)>255))return false;
- const [a,b]=parts.map(Number);
- return a===10||a===172&&b>=16&&b<=31||a===192&&b===168;
-}
-function useLanAddress(l,c){
- // Duplicate only the remote mDNS candidate locally. Never signal the typed IP.
- const pc=c.peerConnection;
- const handle=c.handleMessage.bind(c);
- const pending=[];
- async function flush(){
-  while(pc.remoteDescription&&pending.length&&link===l&&!net){
-   try{await pc.addIceCandidate(pending.shift());}
-   catch(error){if(link===l&&!net)console.warn('LAN candidate rejected',error.name);}
-  }
- }
- pc.addEventListener('signalingstatechange',flush);
- c.handleMessage=async msg=>{
-  const ice=msg.payload?.candidate;
-  if(msg.type==='CANDIDATE'&&ice?.candidate){
-   const fields=ice.candidate.split(' ');
-   if(fields[2]?.toLowerCase()==='udp'&&fields[4]?.endsWith('.local')&&fields[7]==='host'){
-    fields[4]=l.address;
-    pending.push({...ice,candidate:fields.join(' ')});
-    await flush();
-   }
-  }
-  return handle(msg);
- };
-}
-function connectionHint(l){
- if(!l.host&&!l.conn?.peerConnection?.remoteDescription)return '방장 응답 없음 · 두 기기에서 새로고침한 뒤 새 방을 만들어 주세요.';
- return l.address?'기기 간 연결 실패 · 입력한 주소와 공유기의 기기 간 통신 허용 여부를 확인하세요.':'기기 간 연결 실패 · 같은 Wi-Fi라면 새 방을 만들고 참가자가 방장 PC의 내부 IP를 입력하세요.';
-}
-function bindPeer(l,c){
- if(link!==l||l.conn){c.on('open',()=>c.close());return;}
- l.conn=c;
- clearTimeout(l.timer);
- $('lobbyStatus').textContent=l.host?'참가 요청 확인 · 기기 연결 중…':'방장 응답 대기 중…';
- if(l.address)useLanAddress(l,c);
- c.peerConnection.addEventListener('signalingstatechange',()=>{
-  if(link===l&&!net&&c.peerConnection?.remoteDescription)$('lobbyStatus').textContent='방 확인 완료 · 기기 연결 중…';
- });
- l.timer=setTimeout(()=>{if(link===l&&!net)endPeer(connectionHint(l));},30000);
- const fail=()=>{if(link===l)endPeer(net?'연결이 종료되었습니다. 새 방을 만들어 주세요.':connectionHint(l));};
- c.on('close',fail);c.on('error',fail);
- c.on('open',()=>{
-  if(link!==l)return;
-  clearTimeout(l.timer);
-  l.peer.disconnect();
-  startPeer();
-  if(l.host){
-   l.room={game:new Game(),code:l.code,revision:0,rematch:[]};
-   l.room.game.startDraft({opening:true});publish(l);
-  }
- });
- c.on('data',d=>{
-  if(link!==l||!net)return;
-  try{
-   if(l.host)applyPeer(l,1,d);
-   else{
-    if(d.ack){clearTimeout(l.timer);net.busy=false;}
-    acceptState(d);
-    if(d.error)peerError(d.error);
-    if(d.blindTurnLost)showBlindFailure(true);
-    if(d.ack)render();
-   }
-  }catch(e){console.error(e);fail();}
- });
-}
-function enterRoom(join){
+function enterRoom(join,retries=0){
  if(link){if(!join)leavePeer();return;}
- if(typeof Peer==='undefined'||!window.RTCPeerConnection){
-  $('lobbyStatus').textContent='WebRTC를 지원하는 최신 브라우저에서 열어 주세요.';return;
- }
  const code=join?$('roomCode').value.trim():String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
- const id='agomoku-v1-'+code;
- const address=join?$('lanAddress').value.trim():'';
- if(address&&!privateIPv4(address)){
-  $('lanHelp').open=true;
-  $('lobbyStatus').textContent='방장 PC의 내부 IPv4 주소를 확인하세요. 예: 192.168.0.10';
-  $('lanAddress').focus();return;
+ if(!/^[1-9]\d{5}$/.test(code)){
+  $('lobbyStatus').textContent='6자리 방 코드를 확인하세요.';return;
  }
- const peer=new Peer(join?crypto.randomUUID():id,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}});
- const l=link={host:!join,code,peer,address};
+ const l=link={ruleset:$('ruleset').value,host:!join,code};
  setConnecting(true);
  $('createRoom').disabled=false;$('createRoom').textContent='취소';
- $('lobbyStatus').textContent='방 중개 서버 접속 중…';
- l.timer=setTimeout(()=>endPeer('방 중개 서버 접속 시간 초과 · 인터넷 연결을 확인하세요.'),25000);
- peer.on('error',e=>{
-  if(link===l&&!net)endPeer(e.type==='peer-unavailable'?'방을 찾지 못했습니다. 코드를 확인하세요.':e.type==='unavailable-id'?'코드가 중복됐습니다. 방을 다시 만들어 주세요.':l.conn?connectionHint(l):'방 중개 서버 연결 실패 · 인터넷 연결을 확인하세요.');
- });
- peer.on('connection',c=>{if(!join)bindPeer(l,c);else c.close();});
- peer.on('open',()=>{
+ $('lobbyStatus').textContent='대전 서버 연결 중…';
+ let ws;
+ try{
+  ws=new WebSocket('wss://augmented-gomoku-relay.isug0521.workers.dev/v1/'+(join?'join/':'create/')+code);
+ }catch(error){
+  console.error(error);endPeer('대전 서버에 연결할 수 없습니다.');return;
+ }
+ l.socket=ws;
+ l.conn={get open(){return ws.readyState===WebSocket.OPEN;},send(data){ws.send(JSON.stringify(data));}};
+ function timeout(delay,text){
+  clearTimeout(l.timer);
+  l.timer=setTimeout(()=>{if(link===l)endPeer(text);},delay);
+ }
+ timeout(20000,'대전 서버 연결 시간 초과 · 네트워크를 확인하세요.');
+ ws.onclose=e=>{
   if(link!==l)return;
-  if(join)bindPeer(l,peer.connect(id,{reliable:true,serialization:'json'}));
-  else{
-   clearTimeout(l.timer);
-   $('lobbyStatus').textContent='방 코드 '+code+' · 상대방 입장 대기 중';
-   l.timer=setTimeout(()=>endPeer('대기 시간이 만료됐습니다. 방을 다시 만들어 주세요.'),300000);
+  if(e.code===4001&&l.host&&retries<3){leavePeer();enterRoom(false,retries+1);return;}
+  endPeer(e.code===4002?'방이 없거나 이미 대전 중입니다. 코드를 확인하세요.':
+   e.code===4003?'상대가 나갔거나 연결이 끊겼습니다. 새 방을 만들어 주세요.':
+   '대전 서버 연결이 끊겼습니다. 네트워크를 확인하고 다시 시도하세요.');
+ };
+ ws.onmessage=({data})=>{
+  if(link!==l)return;
+  try{
+   if(data==='waiting'&&l.host&&!net){
+    $('lobbyStatus').textContent='방 코드 '+code+' · 상대방 입장 대기 중';
+    timeout(300000,'대기 시간이 만료됐습니다. 방을 다시 만들어 주세요.');
+    return;
+   }
+   if(data==='ready'&&!net){
+    clearTimeout(l.timer);
+    if(l.host){
+     startPeer();
+     l.room={game:new Game().configure(l.ruleset,false),code,revision:0,rematch:[]};
+     l.room.game.startDraft({opening:true});publish(l);
+    }else{
+     $('lobbyStatus').textContent='대국 준비 중…';
+     timeout(20000,'방장 응답 시간이 초과되었습니다.');
+    }
+    return;
+   }
+   const d=JSON.parse(data);
+   if(l.host){applyPeer(l,1,d);return;}
+   if(!net){clearTimeout(l.timer);startPeer();}
+   if(d.ack){clearTimeout(l.timer);net.busy=false;}
+   acceptState(d);
+   if(d.error)peerError(d.error);
+   if(d.blindTurnLost)showBlindFailure(true);
+   if(d.ack)render();
+  }catch(error){
+   console.error(error);endPeer('대국 정보를 처리하지 못했습니다. 새 방을 만들어 주세요.');
   }
- });
+ };
 }
-
 
 function netDraft(){const d=game.s.draft;$('overlay').hidden=!d;if(!d)return;const p=net.player,chosen=d.chosen[p]!==null;$('dialogTitle').textContent=chosen?'상대방 선택 대기':`${name(p)}의 증강 선택`;
  if(!chosen&&net.choiceError)$('dialogTitle').textContent+=' · '+net.choiceError;
@@ -193,7 +151,7 @@ function netDraft(){const d=game.s.draft;$('overlay').hidden=!d;if(!d)return;con
 const lobbyHint=$('lobbyStatus').textContent;
 function setConnecting(active){
  $('createRoom').disabled=$('joinForm').querySelector('button').disabled=active;
- $('lanAddress').readOnly=$('roomCode').readOnly=active;
+ $('ruleset').disabled=$('roomCode').readOnly=active;
 }
 $('version').onclick=()=>$('patchNotes').showModal();
 $('wifiMode').setAttribute('aria-controls','lobby');
@@ -206,7 +164,7 @@ $('wifiMode').onclick=()=>{
 };
 $('createRoom').onclick=()=>enterRoom(false);
 $('joinForm').onsubmit=e=>{e.preventDefault();if(!net)enterRoom(true);};
-$('localMode').onclick=()=>{leavePeer();game=new Game();game.startDraft({opening:true});revealed=false;lab=false;resetInput();$('networkStatus').hidden=true;$('lab').hidden=false;$('new').textContent='새 대국';showMatch();
+$('localMode').onclick=()=>{leavePeer();game=new Game().configure($('ruleset').value,true);game.startDraft({opening:true});revealed=false;lab=false;resetInput();$('networkStatus').hidden=true;$('lab').hidden=false;$('new').textContent='새 대국';showMatch();
  if(!helpSeen){
   const current=game;
   $('helpDialog').addEventListener('close',()=>{
@@ -215,3 +173,10 @@ $('localMode').onclick=()=>{leavePeer();game=new Game();game.startDraft({opening
   openHelp();
  }else render();};
 $('homeButton').onclick=()=>{leavePeer();document.body.classList.add('at-home');$('overlay').hidden=true;for(const id of ['overlay','helpDialog','resultDialog'])if($(id).open)$(id).close();};
+for(const [value,label] of Object.entries(Gomoku.rulesets))$('ruleset').add(new Option(label,value));
+$('ruleset').onchange=()=>{
+ $('ruleHint').textContent=$('ruleset').value==='timed'
+  ?'내 차례가 끝나면 손패 수명 −1 · 일반 6 / 희귀 5 / 영웅 4 / 전설 3차례. 0이면 소멸하며 설치한 돌은 유지됩니다.'
+  :'손패 수명 제한 없음 · 높은 등급일수록 드물게 등장합니다.';
+};
+$('ruleset').onchange();
