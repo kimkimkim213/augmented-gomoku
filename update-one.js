@@ -162,7 +162,7 @@ api.LINE_CLEAR_LOG='테트리스 · 가로 15칸 한 줄 제거';
 P.clearTetris=function(){const selected=new Map();for(const z of new Set(this.s.objects.filter(o=>o.space==='board').map(o=>o.z)))for(let y=0;y<15;y++){let run=[];const flush=()=>{if(run.length===15&&run.some(o=>o.shape))for(const o of run)selected.set(o.id,o);run=[];};for(let x=0;x<=15;x++){const o=x<15&&this.at(x,y,z);if(o)run.push(o);else flush();}}
  if(!selected.size)return false;const remains=[];let changed=false;for(const o of selected.values()){if(!this.s.objects.includes(o))continue;if(o.kind==='bomb'){this.explode(o);changed=true;}else{const cells=this.footprint(o);if(this.remove(o)){changed=true;if(cells.length>1)remains.push({o,cells});}}}for(const {o,cells}of remains){const free=cells.filter(q=>!this.at(q.x,q.y,o.z));if(free.length){const q=this.pick(free),n=this.stone(q.x,q.y,o.owner,'normal',o.z);n.side=o.side;}}if(changed){this.log(api.LINE_CLEAR_LOG);this.fall();}return changed;};
 // Count distinct stones as hasWinningLine does, even across a giant footprint.
-P.forcingLines=function(objects,p){
+P.forcingLines=function(objects,p,attacksOnly=false){
  const board=Array(225),goal=this.s.six?6:5,lines=new Map(),fours=new Map(),threes=[];
  for(const o of objects)if(o.space==='board'&&o.z===0)
   for(const q of this.footprint(o))board[q.y*15+q.x]=o;
@@ -178,17 +178,28 @@ P.forcingLines=function(objects,p){
     cells.push(i);
     if(ids.size+gaps.length<goal)continue;
     if(!gaps.length)lines.set(cells.join(','),goal+'목');
-    else if(gaps.length===1)fours.set(gaps[0],dx+','+dy);
+    else if(gaps.length===1){
+     if(!attacksOnly){fours.set(gaps[0],dx+','+dy);break;}
+     if(!fours.has(gaps[0]))fours.set(gaps[0],[]);
+     fours.get(gaps[0]).push({axis:dx+','+dy,ids});
+    }
     else for(const a of gaps){
-     if(!extensions.has(a))extensions.set(a,new Set());
-     extensions.get(a).add(a===gaps[0]?gaps[1]:gaps[0]);
+     const key=attacksOnly?a+':'+[...ids].join(','):a;
+     if(!extensions.has(key))extensions.set(key,{a,ids,ends:new Set()});
+     extensions.get(key).ends.add(a===gaps[0]?gaps[1]:gaps[0]);
     }
     break;
    }
   }
   // A live three must extend to two distinct winning points on this axis.
-  for(const [a,ends] of extensions)if(ends.size>=2&&!fours.has(a))
-   threes.push({axis:dx+','+dy,a,ends,key:[a,...ends].join('.')});
+  for(const {a,ids,ends} of extensions.values())if(ends.size>=2&&!fours.has(a))
+   threes.push({axis:dx+','+dy,a,ids,ends,key:[a,...ends].join('.')});
+ }
+ if(attacksOnly){
+  const attacks=new Set();
+  for(const group of fours.values())for(const f of group)attacks.add('4:'+f.axis+':'+[...f.ids].join(','));
+  for(const t of threes)attacks.add('3:'+t.axis+':'+[...t.ids].join(','));
+  return attacks;
  }
  const points=[...fours.keys()].sort((a,b)=>a-b);
  for(const [i,a] of points.entries()){

@@ -3,7 +3,24 @@
  else install(root.Gomoku);
 })(globalThis,function(api){
  const {Game,CARDS}=api,P=Game.prototype;
- api.rulesets={classic:'기본',timed:'시한부'};
+ api.rulesets={classic:'기본',timed:'시한부',rebellion:'반란 오목'};
+ const act=P.act;
+ P.act=function(action){
+  const s=this.s;
+  if(s.ruleset==='rebellion'&&this.attackTurn!==s.turn){
+   this.attackTurn=s.turn;
+   this.priorAttacks=this.forcingLines(s.objects,s.player,true);
+  }
+  return act.call(this,action);
+ };
+ P.finishRebellion=function(){
+  const s=this.s;
+  if(this.attackTurn===s.turn){
+   const attacks=this.forcingLines(s.objects,s.player,true);
+   for(const key of attacks)if(!this.priorAttacks.has(key))return this.startDraft({recipient:1-s.player});
+  }
+  this.advance();
+ };
  const tiers=[
   ['전설',35,3,'A002 A010 A011 A016 A026'],
   ['영웅',55,4,'A007 A008 A009 A017 A025 A034 A055 A058 A079 A098'],
