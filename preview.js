@@ -23,12 +23,12 @@ function abilityPreview(game,id,point,target,center){
   return out;
  }
  if(id==='A012'){for(const t of s.objects)if(t.space==='board'&&t.kind==='giant'&&t.owner===s.player)for(const c of game.footprint(t))add(c.x,c.y,'legal');out.text='버섯 돌은 1개, 나머지 큰 돌은 2개로 무작위 분열';if(q){out.valid=at?.kind==='giant'&&at.owner===s.player;add(q.x,q.y,out.valid?'target':'invalid');}return out;}
- if(id==='A013'){all((x,y)=>game.canOpenArea(x,y));out.text='선택한 칸부터 오른쪽·아래 2×2 영구 개방';if(q){out.valid=game.canOpenArea(q.x,q.y);for(const c of game.columnArea(q.x,q.y))add(c.x,c.y,out.valid?'target':'invalid');}return out;}
+ if(id==='A013'){out.valid=s.columns.length<225;out.text='판 전체 수직 착수 개방 · 수직 5목 승리';return out;}
  if(id==='A010'){if(q){square(q,2,0);out.valid=game.placementZ(q.x,q.y,'giant')!==null;add(q.x,q.y,out.valid?'target':'invalid');}out.text='2×2 전체 한 돌 · 네 칸 모두 비어 있거나 같은 높이의 개방 좌표 필요';return out;}
  if(id==='A021'){out.valid=!!s.queue.length;if(q){square(q,3,1);const sites=game.releaseSites(q);out.valid=sites.length>0;for(const c of sites)add(c.x,c.y,'legal');}out.text='버린 돌 더미 맨 앞 돌 1개 · 표시된 합법 위치 중 무작위 방출';return out;}
  if(id==='A009'){if(q){square(q,5,2);out.valid=!at;for(const m of game.neutronSites(q)){add(m.o.x,m.o.y,'legal');out.arrows.push({from:m.o,to:m});}add(q.x,q.y,out.valid?'target':'invalid');}out.text='5×5 외곽 → 안쪽 3×3 · 설치 즉시 첫 대상 추첨·이동 · 총 3회';return out;}
- if(id==='A030'){out.valid=!s.six;out.text=out.valid?'전역 효과 · 양측 각 3차례 동안 평면 승리 조건 6목 (수직은 5목)':'이미 육목이 활성화되어 있습니다.';return out;}
- if(id==='A017'){out.text='자동 효과 · 추가 착수 위치는 무작위이며 미리 확정되지 않습니다.';return out;}
+ if(id==='A030'){out.valid=!s.six;out.text=out.valid?'전역 효과 · 대국 종료까지 평면 승리 조건 6목 (수직은 5목)':'이미 육목이 활성화되어 있습니다.';return out;}
+ if(id==='A017'){out.text='발동 후 다음 일반 착수 때 추가 돌의 위치가 무작위로 정해집니다.';return out;}
  if(!id&&o){all((x,y)=>game.legalMove(o,x,y));out.text='표시된 원: 이동 가능한 위치';if(q&&(q.x!==o.x||q.y!==o.y)){out.valid=game.legalMove(o,q.x,q.y);add(q.x,q.y,out.valid?'target':'invalid');if(out.valid)out.arrows.push({from:o,to:q});}return out;}
  if(['A020','A081','A083'].includes(id)||id==='A014'&&!o){
   const eligible=t=>id==='A020'?t&&t.space==='board'&&game.eligibleStone(t):id==='A014'?game.pushable(t):game.canRole(t,s.player);

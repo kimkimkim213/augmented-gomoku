@@ -13,7 +13,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const cardDescriptionHTML=text=>globalThis.cardTermHTML?globalThis.cardTermHTML(text):esc(text);
 function tierLabel(id,p){
  const c=CARDS.find(x=>x.id===id),s=game.s;
- const immediate=c.instant||['A017','A023','A008','A040','A045','A058','A098'].includes(id);
+ const immediate=c.instant||['A023','A008','A040','A045','A058','A098'].includes(id);
  const life=s.life?(immediate?' · 즉시':(' · '+(p==null?c.life:s.life[p][id])+'차례')):'';
  return '<span class="tier" data-tier="'+c.tier+'">'+c.tier+life+'</span>';
 }
@@ -25,7 +25,7 @@ const cardVisuals={
  A009:['5×5 → 3×3','즉시 · 총 3회','<circle cx="18" cy="18" r="5"/><path d="M3 3l9 9m-6 0h6V6m21 27-9-9m6 0h-6v6M3 33l9-9m-6 0h6v6M33 3l-9 9m6 0h-6V6"/>'],
  A010:['2×2 · 한 객체','즉시','<circle cx="18" cy="18" r="14"/><path d="M10 13q3-5 8-5"/>'],
  A012:['자기 대왕 돌','무작위 2칸','<path d="m16 3-4 10 9 7-5 13"/><circle cx="5" cy="23" r="4"/><circle cx="30" cy="10" r="4"/>'],
- A013:['2×2 영역 개방','대국 종료까지','<ellipse cx="18" cy="27" rx="11" ry="5"/><ellipse cx="18" cy="18" rx="11" ry="5"/><ellipse cx="18" cy="9" rx="11" ry="5"/>'],
+ A013:['판 전체 개방','대국 종료까지','<ellipse cx="18" cy="27" rx="11" ry="5"/><ellipse cx="18" cy="18" rx="11" ry="5"/><ellipse cx="18" cy="9" rx="11" ry="5"/>'],
  A021:['버린 돌 더미 맨 앞 1개','3×3 무작위 방출','<circle cx="18" cy="8" r="5"/><path d="M18 15v14m-5-5 5 5 5-5M4 30v3h28v-3"/>'],
  A031:['일반 착수 색 반전','양측 다음 1회','<path d="M6 31V15a12 12 0 0 1 24 0v16l-6-4-6 4-6-4Z"/><circle cx="14" cy="15" r="1"/><circle cx="23" cy="15" r="1"/>'],
  A095:['버린 돌 더미 뒤에 무생물','즉시·2턴 뒤 각 1개','<path d="M4 10h22m-5-5 5 5-5 5M4 22h22m-5-5 5 5-5 5"/><rect x="29" y="5" width="4" height="25"/>'],
@@ -38,15 +38,15 @@ const cardVisuals={
  A018:['특수 돌 설치','즉시','<circle cx="18" cy="18" r="13"/><path d="M18 5v26M10 13h2m12 0h2M12 23h12"/>'],
  A019:['영구 장애물','양측 착수 1회씩','<path d="m7 11 15-6 8 8v14l-16 5-7-8Zm0 0 7 9 16-7M14 20v12"/>'],
  A020:['돌 1개 체공','3턴 뒤 착지','<ellipse cx="18" cy="29" rx="12" ry="4" stroke-dasharray="3 3"/><circle cx="18" cy="12" r="8"/><path d="M5 23v-6m26 6v-6"/>'],
- A017:['추가 무작위 착수','획득 시 자동','<circle cx="12" cy="20" r="9"/><circle cx="25" cy="13" r="7"/><path d="M12 16v8m-4-4h8M25 10v6m-3-3h6"/>'],
- A030:['평면 승리 조건','양측 각 3차례','<path d="M4 8h28M4 18h28M4 28h28M8 4v28M18 4v28M28 4v28"/><circle cx="18" cy="18" r="5" fill="currentColor"/>'],
+ A017:['추가 무작위 착수','다음 일반 착수','<circle cx="12" cy="20" r="9"/><circle cx="25" cy="13" r="7"/><path d="M12 16v8m-4-4h8M25 10v6m-3-3h6"/>'],
+ A030:['평면 승리 조건','대국 종료까지','<path d="M4 8h28M4 18h28M4 28h28M8 4v28M18 4v28M28 4v28"/><circle cx="18" cy="18" r="5" fill="currentColor"/>'],
  A081:['일반 돌 → 나이트','이동은 1턴','<path d="M8 31h22l-3-8 1-10-9-9-2 6-9 8 5 5 6-4-5 8m4-15h2"/>'],
  A083:['일반 돌 → 룩','이동은 1턴','<path d="M8 5v9l4 4-2 9H7v5h24v-5h-3l-2-9 4-4V5h-6v5h-4V5h-5v5h-2V5Zm4 13h14M10 27h18"/>']
 };
 for(const c of CARDS)if(!cardVisuals[c.id])cardVisuals[c.id]=['대상 선택','1회 사용','<circle cx="18" cy="18" r="12"/><path d="M18 8v20M8 18h20"/>'];
 function cardArt(id,c=card(id)){const v=cardVisuals[id];return '<span class="card-icon" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+v[2]+'</svg></span><span class="tag">'+esc(c.tags.join(' · ')||'규칙 변경')+'</span>';}
 function cardMeta(id){
- const [effect,timing]=cardVisuals[id],cost={A017:'다음 착수에 자동 발동',A023:'행동 비용 없음',A034:'복원 후 재행동'}[id];
+ const [effect,timing]=cardVisuals[id],cost={A023:'행동 비용 없음',A034:'복원 후 재행동'}[id];
  const tags=id==='A001'?['2×2',timing]:id==='A096'?[effect]:['A019','A030'].includes(id)?[timing]:effect==='대상 선택'&&timing==='1회 사용'?[]:[effect,timing];
  if(!tags.length&&!cost)return '';
  return '<span class="card-meta">'+tags.map(t=>'<span>'+esc(t)+'</span>').join('')+(cost?'<span class="cost">'+cost+'</span>':'')+'</span>';
@@ -435,7 +435,7 @@ function board(){const s=game.s,key=JSON.stringify(s),sameState=boardGame===game
  boardGame=game;boardStateKey=key;
  let h='<defs><linearGradient id="blackStone"><stop stop-color="#171717"/><stop offset="1" stop-color="#171717"/></linearGradient><linearGradient id="whiteStone"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff"/></linearGradient><linearGradient id="capy"><stop offset="50%" stop-color="#171717"/><stop offset="50%" stop-color="#ffffff"/></linearGradient></defs>';
  for(let i=0;i<15;i++){h+=`<path d="M40 ${40+i*40}H600 M${40+i*40} 40V600" stroke="#737373" stroke-width="1"/><text x="${40+i*40}" y="22" text-anchor="middle" font-size="11" fill="#5f5f5f">${String.fromCharCode(65+i)}</text><text x="18" y="${44+i*40}" text-anchor="middle" font-size="11" fill="#5f5f5f">${i+1}</text>`;}for(const x of [3,7,11])for(const y of [3,7,11])h+=`<circle cx="${40+x*40}" cy="${40+y*40}" r="3" fill="#606060"/>`;
- for(const q of s.columns)h+=`<rect x="${22+q.x*40}" y="${22+q.y*40}" width="36" height="36" rx="9" fill="#171717" fill-opacity=".08" stroke="#171717" stroke-width="2" stroke-dasharray="2 4"/>`;
+ if(s.columns.length<225)for(const q of s.columns)h+=`<rect x="${22+q.x*40}" y="${22+q.y*40}" width="36" height="36" rx="9" fill="#171717" fill-opacity=".08" stroke="#171717" stroke-width="2" stroke-dasharray="2 4"/>`;
  h+=discDefs();
  for(const e of s.events){
   if(e.type!=='hole')continue;
@@ -533,19 +533,25 @@ function render(){const s=game.s;pendingBoardDialog=null;board();
  const progress=p=>rebellion?'반란 오목 · 상대의 유효 공격 시 선택':lab&&s.counts[p]<0?'증강 선택 대기':`다음 증강 선택 · ${s.counts[p]} / 3`;
  $('players').innerHTML=[0,1].map(p=>`<div class="player ${s.result===null&&s.player===p?'active':''}" title="${progress(p)}" aria-current="${s.result===null&&s.player===p}"><span class="stone-token ${p===1?'white':''}" aria-hidden="true"></span><div><strong>${p+1}P · ${name(p)}</strong><span class="draft-meter" role="img" aria-label="${progress(p)}">${rebellion?'반란':[1,2,3].map(n=>`<i class="${s.counts[p]>=n?'filled':''}"></i>`).join('')}</span></div></div>`).join('');$('turn').textContent=s.result!==null?(s.result==='draw'?'무승부':`${name(s.result)} 승리`):s.kingPending.length?name(s.kingPending[0])+' · 킹 선택':`${windowNet()?(net.player===s.player?'내 차례 · ':'상대 차례 · '):''}${name(s.player)}의 차례 · ${s.turn}턴${lab?'\n테스트':''}`;$('goal').textContent=s.six?'6목':'5목';$('draftProgress').textContent=rebellion?progress(0):`다음 증강 선택 · 흑 ${s.counts[0]}/3 · 백 ${s.counts[1]}/3`;
  $('notice').textContent=s.result!==null?'대국이 끝났습니다. 기록을 저장하거나 새 대국을 시작하세요.':s.kingPending.length?`${name(s.kingPending[0])}: 킹으로 지정할 자기 일반 돌을 선택하세요. 킹을 잃으면 내 체스 기물이 모두 이동 능력을 잃습니다.`:message||(!selected&&!target&&s.ghost?.[s.player]?'기존 돌 옆(대각선 포함)에 상대 색으로 놓으세요. 인접 칸이 없으면 자유롭게 놓으세요.':selected?`${card(selected).name} · ${card(selected).description}`:'');
- $('ruleStrip').innerHTML=`<span class="rule-pill ${s.six?'changed':''}">평면 ${s.six?'6':'5'}목 승리</span><span class="rule-pill">수직 5목 승리</span>${s.six?`<span class="rule-pill changed">육목 종료까지 흑 ${s.six[0]} · 백 ${s.six[1]}차례</span>`:''}`;
+ $('ruleStrip').innerHTML=`<span class="rule-pill ${s.six?'changed':''}">평면 ${s.six?'6':'5'}목 승리</span><span class="rule-pill">수직 5목 승리</span>`;
  if(s.forcedPlacement){const {kind,left}=s.forcedPlacement;$('ruleStrip').innerHTML+='<span class="rule-pill changed">'+(kind==='ice'?'드라이아이스':'무생물')+' 착수 · 흑 '+left[0]+'회 / 백 '+left[1]+'회 남음</span>';}
- const handPlayer=windowNet()?net.player:s.player;$('handOwner').textContent=(s.life?'시한부 · ':'')+name(handPlayer)+' · '+s.hands[handPlayer].length+'장';const ids=[...new Set(s.hands[handPlayer])];$('hand').innerHTML=ids.length?ids.map(id=>`<button class="card ${card(id).upgrade?'upgrade-card':''} ${selected===id?'selected':''}" data-card="${id}" aria-pressed="${selected===id}" ${cardBlocked(id)?`disabled aria-disabled="true" title="${esc(cardBlocked(id))}"`: ''}>${cardArt(id)}${tierLabel(id,handPlayer)}<strong>${s.hidden?.[handPlayer]?.includes(id)?`<span class="private-mark">은닉 ×${s.hidden[handPlayer].filter(t=>t===id).length}</span>`:""}${card(id).name}${s.hands[handPlayer].filter(x=>x===id).length>1?' ×'+s.hands[handPlayer].filter(x=>x===id).length:''}</strong><small>${cardDescriptionHTML(card(id).description)}</small>${cardMeta(id)}${cardBlocked(id)?`<span class="card-unavailable">${esc(cardBlocked(id))}</span>`:''}</button>`).join(''):'';
+ const handPlayer=windowNet()?net.player:s.player;$('handOwner').textContent=(s.ruleset==='leaky'?'인스턴트 증강 · ':s.life?'시한부 · ':'')+name(handPlayer)+' · '+s.hands[handPlayer].length+'장';const ids=[...new Set(s.hands[handPlayer])];$('hand').innerHTML=ids.length?ids.map(id=>`<button class="card ${card(id).upgrade?'upgrade-card':''} ${selected===id?'selected':''}" data-card="${id}" aria-pressed="${selected===id}" ${cardBlocked(id)?`disabled aria-disabled="true" title="${esc(cardBlocked(id))}"`: ''}>${cardArt(id)}${tierLabel(id,handPlayer)}<strong>${s.hidden?.[handPlayer]?.includes(id)?`<span class="private-mark">은닉 ×${s.hidden[handPlayer].filter(t=>t===id).length}</span>`:""}${card(id).name}${s.hands[handPlayer].filter(x=>x===id).length>1?' ×'+s.hands[handPlayer].filter(x=>x===id).length:''}</strong><small>${cardDescriptionHTML(card(id).description)}</small>${cardMeta(id)}${cardBlocked(id)?`<span class="card-unavailable">${esc(cardBlocked(id))}</span>`:''}</button>`).join(''):'';
  const opponent=1-handPlayer,publicHand=windowNet()?(s.publicHands?.[opponent]||[]):game.visibleHand(opponent),publicIds=[...new Set(publicHand.filter(Boolean))],hiddenCount=publicHand.filter(id=>id===null).length;
  $('opponentHandCount').textContent=name(opponent)+' · '+publicHand.length+'장';
  const copies=n=>n>1?'<b>×'+n+'</b>':'';
  $('opponentHand').innerHTML=publicIds.map(id=>'<div class="opponent-card" data-glossary-card="'+id+'" tabindex="0"><span>'+esc(originalCard(id).name)+'</span>'+tierLabel(id,opponent)+copies(publicHand.filter(c=>c===id).length)+'</div>').join('')+(hiddenCount?'<div class="opponent-card concealed"><span>비공개 증강</span>'+copies(hiddenCount)+'</div>':'')||(windowNet()&&!s.publicHands?'<p class="muted">서버 업데이트 후 표시됩니다.</p>':'');
  const ongoing=[];
- for(const [key,title] of [['six','육목'],['go','바둑'],['ghost','색 반전']])if(s[key])ongoing.push(title+' · 흑 '+s[key][0]+' / 백 '+s[key][1]);
+ const title=s.six?'증강 육목':'증강 오목';
+ $('homeButton').querySelector('strong').textContent=title;
+ $('homeButton').setAttribute('aria-label',title+' 홈으로 가기');
+ if(s.six)ongoing.push('육목 · 대국 종료까지');
+ if(s.columns.length===225)ongoing.push('3차원 오목 · 판 전체');
+ if(s.go)ongoing.push('바둑 · 대국 종료까지');
+ if(s.ghost)ongoing.push('색 반전 · 흑 '+s.ghost[0]+' / 백 '+s.ghost[1]);
  if(s.blind?.[handPlayer])ongoing.push('시야 제한 '+s.blind[handPlayer].remaining+'차례');
  const parasites=[0,1].map(i=>game.visibleParasite(i,handPlayer));
  if(parasites.some(Boolean))ongoing.push('기생수 · 흑 '+parasites[0]+' / 백 '+parasites[1]);
- const privateParasites=s.hidden?.[handPlayer]?.filter(id=>id==='A017').length;if(privateParasites)ongoing.push('내 은닉 · 기생수 ×'+privateParasites);
+ const privateParasites=s.hidden?.[handPlayer]?.filter(id=>id==='A017').length;if(s.ruleset==='leaky'&&privateParasites)ongoing.push('내 은닉 · 기생수 ×'+privateParasites);
  $('passive').innerHTML=ongoing.map(t=>'<span class="effect-pill">'+esc(t)+'</span>').join('');
  $('events').innerHTML=(game.zeroGravity()?'<div class="event"><strong>무중력</strong>'+ (s.zeroGravityUntil!==undefined?' · '+Math.max(0,s.zeroGravityUntil-s.turn)+'턴 남음':'')+'<br>인력·흡수·화이트홀 중단 · 회차는 진행</div>':'')+s.events.map(e=>{const o=s.objects.find(o=>o.id===e.object),t=s.objects.find(o=>o.id===e.target);const title={vortex:'↻ 회오리',hole:'◎ 블랙홀',bomb:'✦ 폭탄',air:'◌ 착지',neutron:'✳ 중성자별',gravity:'↓ 중력',anti:'↑ 반중력',kidney:'▣ 요로결석',snake:'➜ 스네이크',magnet:'∩ 자석'}[e.type]||e.type;let detail=e.remaining!==undefined?e.remaining+'회 남음':'';if(e.type==='vortex')detail+='<br>'+game.rotationPlan(e).map(m=>coord(m.o)+' → '+coord(m)+(m.allowed?'':' 막힘')).join('<br>');else if(e.type==='neutron'||e.type==='magnet')detail+='<br>'+(t&&e.to?coord(t)+' → '+coord(e.to):'예고 대상 없음');else if(e.type==='hole')detail+='<br>'+(t?coord(t):'예고 대상 없음');else if(e.type==='air')detail+='<br>'+(o?coord(o):'');else if(['gravity','anti'].includes(e.type))detail+='<br>'+(e.type==='gravity'?'아래':'위')+' 방향 · 행마 돌만 이동'+(e.reapplied?'<br>재적용 · 새 유효 돌은 끝까지 이동':'');return '<div class="event"><strong>'+title+'</strong> <span class="event-time">'+Math.max(0,e.due-s.turn)+'턴 뒤</span><br>'+detail+'</div>';}).join('')+[...s.objects,...s.queue].filter(o=>o.expires!==undefined).map(o=>'<div class="event">❄ 드라이아이스 · '+(o.space==='queue'?'버린 돌 더미':coord(o))+' · '+Math.max(0,o.expires-s.turn)+'턴 남음</div>').join('')+(s.ghost?'<div class="event">유체이탈 · 다음 착수 반전 '+[0,1].filter(p=>s.ghost[p]).map(name).join(' · ')+'</div>':'');if(s.gravityEntry&&s.turn<s.gravityEntry.until)$('events').innerHTML+='<div class="event"><strong>'+(s.gravityEntry.type==='gravity'?'신규 돌 추락':'신규 돌 부상')+'</strong> · '+(s.gravityEntry.until-s.turn)+'턴 남음'+(game.zeroGravity()?' · 무중력으로 정지':'')+'</div>';
  $('queueCount').textContent=`${s.queue.length}개`;$('queue').innerHTML=s.queue.length?s.queue.map((o,i)=>queueStone(o,i)).join(''):'';

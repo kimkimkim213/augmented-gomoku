@@ -19,7 +19,7 @@ positionStatus=function(x,y,id=selected){if(!updateIds.has(id))return updateStat
  return {valid:!!valid,reason:valid?'':id==='A055'?'버린 돌 더미에서 돌을 고른 뒤 전체를 놓을 빈 공간을 선택하세요.':id==='A046'?'같은 줄의 두 돌 중 하나는 이동 기물이어야 합니다.':({A059:'폭발 대기 중인 폭탄을 선택하세요.',A039:'무생물이나 드라이아이스를 선택하세요.',A079:'성장할 일반 돌과 위아래 빈칸을 확인하세요.',A053:'보험이 없는 돌을 선택하세요.',A035:card(id).description,A051:card(id).description})[id]||'효과를 적용할 수 없는 대상입니다.'};
 };
 const updateHandle=handle;
-handle=function(x,y){if(locked()||game.s.draft||game.s.result!==null||game.s.kingPending.length||windowNet()&&!netCanAct())return updateHandle(x,y);if(updateIds.has(selected)&&!['A058','A040','A045'].includes(selected)){hoverPoint={x,y};const status=positionStatus(x,y);if(!status.valid)return rejectTarget(status.reason);const o=game.at(x,y);if(pairCards.has(selected)&&!target){target=o?.id;render();return;}execute({type:'card',id:selected,x,y,target:pairCards.has(selected)?target:o?.id,second:pairCards.has(selected)?o?.id:undefined,side:1<<game.s.player,axis:mirrorAxis,queueId:smuggleId,dy:growthDirection});return;}if(!selected&&!target&&game.directMover(game.at(x,y))){target=game.at(x,y).id;render();return;}return updateHandle(x,y);};
+handle=function(x,y){if(locked()||game.s.draft||game.s.result!==null||game.s.kingPending.length||windowNet()&&!netCanAct())return updateHandle(x,y);if(updateIds.has(selected)&&!['A058','A040','A045'].includes(selected)){hoverPoint={x,y};const status=positionStatus(x,y);if(!status.valid)return rejectTarget(status.reason);const o=game.at(x,y);if(pairCards.has(selected)&&!target){target=o?.id;render();return;}execute({type:'card',id:selected,x,y,target:pairCards.has(selected)?target:o?.id,second:pairCards.has(selected)?o?.id:undefined,side:1<<game.s.player,axis:mirrorAxis,queueId:smuggleId,dy:growthDirection});return;}if(!selected&&target&&game.at(x,y)?.id===target&&!game.s.reward&&!game.s.choice){cancelSelection();return;}if(!selected&&!target&&game.directMover(game.at(x,y))){target=game.at(x,y).id;render();return;}return updateHandle(x,y);};
 const firstUpdatePreview=abilityPreview;
 abilityPreview=function(g,id,q,t,anchor){if(!updateIds.has(id))return firstUpdatePreview(g,id,q,t,anchor);const out={cells:[],arrows:[],valid:true,text:''};if(g.s.draft||g.s.result!==null)return out;const blind=g.s.blind[windowNet()?net.player:g.s.player],visible=q=>!blind||!(blind.side==='left'?q.x<=7:q.x>=8),add=(q,kind='target')=>{if(visible(q))out.cells.push({...q,kind});};if(['A058','A040','A045'].includes(id)){out.valid=g.canUse(id);out.text=id==='A058'?'폭탄과 무료 합성 · 설치는 별도 1차례':'손패 하위 증강 1장 강화';return out;}const action=stagedAction?.id===id?stagedAction:null;if(action)q={x:action.x,y:action.y};const first=g.s.objects.find(o=>o.id===(action?.target??t));if(q){const status=positionStatus(q.x,q.y,id);out.valid=status.valid;if(status.unknown){out.text=status.reason;return out;}out.text=status.reason;const at=g.at(q.x,q.y);if(id==='A079'&&at)for(const c of g.footprint(g.growthObject(at,action?.dy??growthDirection)))add(c,status.valid?'target':'invalid');else if(id==='A055'){const o=g.s.queue.find(o=>o.id===smuggleId);if(o)for(const c of g.footprint(o,q.x,q.y))add(c,status.valid?'target':'invalid');}else add(q,status.valid?'target':'invalid');if(pairCards.has(id)&&first){add(first);if(id==='A051'&&at&&status.valid){const plan=g.linkedPlan([{o:first,x:at.x,y:at.y},{o:at,x:first.x,y:first.y}],{external:true,strength:1});for(const m of plan||[])if(visible(m.o)&&visible(m))out.arrows.push({from:m.o,to:m});}}if(id==='A049'&&status.valid&&!blind){
  // Include the proposed magnet as a blocker for both direct and linked moves.
@@ -101,6 +101,8 @@ card=function(id){const c=cardBeforeHeldUpgrade(id),v=heldUpgradeView(id);if(!v)
 cardArt=function(id){const v=heldUpgradeView(id);if(id==='A007'&&redBombNext())return artBeforeHeldUpgrade(id);return artBeforeHeldUpgrade(v?v.art:id);};
 const blockedBeforeFree=cardBlocked;
 cardBlocked=function(id){
+ const required=game.requiredCard();
+ if(required&&required!==id)return '이번 차례의 증강을 먼저 사용하세요.';
  if(game.isFreeCard(id)&&game.s.freeCardTurn===game.s.turn&&!game.s.draft&&game.s.result===null)return '이번 턴에 무소모 카드를 이미 사용했습니다.';
  return blockedBeforeFree(id);
 };
@@ -111,6 +113,7 @@ function opponentCardFace(id,c){
  return '<div class="card'+(c.upgrade?' upgrade-card':'')+'">'+cardFace(c,artBeforeRedBomb(id,c),meta+cost)+'</div>';
 }
 cardMeta=function(id){
+ if(game.s.ruleset==='leaky'&&id==='A017')return '<span class="card-meta"><span>획득 즉시 발동 · 다음 일반 착수</span></span>';
  if(['A081','A082','A083'].includes(id))return '<span class="card-meta">'+freeMeta+'</span>';
  if(game.isFreeCard(id)){
   const view=heldUpgradeView(id);

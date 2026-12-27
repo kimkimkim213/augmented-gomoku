@@ -83,7 +83,7 @@ function renderDraftTools(){
  if(restoreFocus)(btn.disabled?$('dialogTitle'):btn).focus?.({preventScroll:true});
 }
 const baseRender=render,baseHandle=handle,baseExecute=execute,baseInspect=inspect,baseReset=resetInput,baseBoard=board;
-const fields=new Set(['A019','A096','A004','A005','A022','A025','A030','A031','A034','A095','A098']);
+const fields=new Set(['A017','A019','A096','A004','A005','A022','A025','A013','A030','A031','A034','A095','A098']);
 const newTargets=new Set(['A008','A011','A016','A024','A026','A027','A097']);
 // Only inputs that change the result receive direction controls. Movement guides are separate.
 const directionInputs={};
@@ -97,7 +97,7 @@ function showBlindFailure(lost){
  if(n)showTargetNotice('외눈박이 · 착수 실패 '+n+'/3',lost?'돌을 놓지 못하고 차례가 끝났습니다.':n===2?'마지막 기회입니다. 다음 실패 시 차례가 끝납니다.':'2회 남았습니다. 다른 칸을 선택하세요.');
 }
 function showTargetNotice(title,reason){targetNotice.innerHTML='<strong>'+esc(title)+'</strong><span>'+esc(reason)+'</span>';targetNotice.hidden=false;if(invalidTargetTimer)clearTimeout(invalidTargetTimer);invalidTargetTimer=setTimeout(()=>{targetNotice.hidden=true;},2400);invalidTargetTimer?.unref?.();}
-const positionCards=new Set(['A001','A002','A003','A007','A008','A009','A010','A011','A012','A013','A014','A016','A018','A020','A021','A024','A026','A027','A033','A081','A083','A097']);
+const positionCards=new Set(['A001','A002','A003','A007','A008','A009','A010','A011','A012','A014','A016','A018','A020','A021','A024','A026','A027','A033','A081','A083','A097']);
 const selectionShade=document.createElement('div');selectionShade.id='selectionShade';selectionShade.className='selection-shade';selectionShade.hidden=true;selectionShade.addEventListener('click',e=>e.stopPropagation());document.body.append(selectionShade);
 let portalHover=null;
 function positionMode(){const s=game.s;return !s.draft&&s.result===null&&!s.choice&&!!(s.reward||s.kingPending.length||(selected?positionCards.has(selected)&&!['A010','A011','A018'].includes(selected):target));}
@@ -118,7 +118,7 @@ function positionStatus(x,y,id=selected){
  const kinds={A010:'giant',A007:'bomb',A002:'hole',A009:'neutron',A018:'capy'};
  if(kinds[id])return result(game.placementZ(x,y,kinds[id])!==null,id==='A010'?'2×2 전체를 놓을 공간과 같은 높이의 받침이 필요합니다.':'돌을 놓을 수 없는 칸입니다.');
  if(id==='A001')return result(game.vortexFree(x,y),'2×2 영역이 판 안에 있어야 하며 다른 회오리와 겹칠 수 없습니다.');
- if(id==='A013')return result(game.canOpenArea(x,y),'판 안의 2×2 영역에 미개방 칸이 필요합니다.');
+
  if(id==='A012')return result(o?.kind==='giant'&&o.owner===p,'분열할 자기 대왕 돌이나 테트리스 돌을 선택하세요.');
  if(['A016','A081','A083'].includes(id))return result(game.canRole(o,p),'자기 색의 지상 일반 돌을 선택하세요.');
  if(id==='A033')return result(game.shotEligible(o,p),'발사할 수 있는 자기 지상 돌에서 드래그하세요.');
@@ -146,8 +146,9 @@ function specialChanges(before,now){
  }
  for(const [id,title,detail]of [['A008','적색거성 강화','폭탄이 3×3 초신성으로 강화됐습니다.'],['A098','당구 강화','연쇄 충돌 뒤 정밀 이동 보상을 받을 수 있습니다.']])if(now.stats[id].used>before.stats[id].used)events.push({title,detail});
  
- if(now.six&&!before.six)events.push({title:'육목 시작',detail:'양측 각 3차례 동안 평면에서 6개를 연결해야 승리합니다.'});
- if(now.go&&!before.go)events.push({title:'바둑 시작',detail:'양측 각 2차례 동안 둘러싸인 일반 돌을 포획합니다.'});
+ if(now.columns.length===225&&before.columns.length<225)events.push({title:'3차원 오목 시작',detail:'판 전체에 돌을 쌓을 수 있습니다. 수직 5목으로 승리합니다.'});
+ if(now.six&&!before.six)events.push({title:'육목 시작',detail:'대국이 끝날 때까지 평면에서 6개를 연결해야 승리합니다.'});
+ if(now.go&&!before.go)events.push({title:'바둑 시작',detail:'대국 종료까지 둘러싸인 일반 돌을 포획합니다.'});
  if(now.ghost?.some((v,i)=>v>(before.ghost?.[i]||0)))events.push({title:'유체이탈',detail:'각자의 다음 일반 착수가 상대 색으로 바뀝니다.'});
  return events;
 }
@@ -165,7 +166,7 @@ function puyoSvg(o,tone=null){const cells=game.footprint(o),fill=tone||(o.side==
 const basePaintPreview=paintPreview;
 paintPreview=function(){basePaintPreview();refreshFocusMarks();if(selected==='A016'&&target){$('board').classList.add('has-application-preview');return;}if(!['A010','A011'].includes(selected)||game.s.draft||game.s.result!==null)return;const q=hoverPoint||touchPoint;if(!q)return;$('board').classList.add('has-application-preview');const status=positionStatus(q.x,q.y),color=status.unknown?'#888':status.valid?'#171717':'#777',cs=selected==='A011'?game.shapeCells(game.s.shapes[game.s.player][0],rotation):[[0,0],[1,0],[0,1],[1,1]];$('abilityPreview').setAttribute?.('data-placement-valid',String(status.valid));$('abilityPreview').innerHTML=(selected==='A010'?'<g data-preview="giant" opacity=".45">'+stoneSvg({kind:'giant',x:q.x,y:q.y,side:(windowNet()?net.player:game.s.player)===0?1:2})+'</g>':'<g data-preview="tetromino" opacity=".65">'+puyoSvg({x:q.x,y:q.y,cells:cs,side:game.s.player===0?1:2},color)+'</g>');if(selected==='A011'){const pivot=game.representativePoint({x:q.x,y:q.y,shape:game.s.shapes[game.s.player][0]});$('abilityPreview').innerHTML+=`<path data-preview="rotation-pivot" d="M${36+pivot.x*40} ${40+pivot.y*40}h8m-4-4v8" stroke="#e99718" stroke-width="4"/>`;}};
 for(const c of CARDS)if(!cardVisuals[c.id])cardVisuals[c.id]=['대상 선택',c.id==='A023'?'획득 즉시 권리 부여':'1행동 / 1회',['<circle cx="18" cy="18" r="12"/><path d="M18 8v20M8 18h20"/>'][0]];
-cardVisuals.A004[0]='화면 아래 · +Y';cardVisuals.A005[0]='화면 위 · -Y';cardVisuals.A001[0]='2×2 시계 방향 회전';cardVisuals.A030[1]='양측 각 3차례';
+cardVisuals.A004[0]='화면 아래 · +Y';cardVisuals.A005[0]='화면 위 · -Y';cardVisuals.A001[0]='2×2 시계 방향 회전';cardVisuals.A030[1]='대국 종료까지';
 Object.assign(cardVisuals,{
  A008:['자기 폭탄 강화','남은 시간 유지','<circle cx="18" cy="20" r="10"/><path d="m16 10 3-6 4 2M18 13v14m-7-7h14"/>'],
  A011:['형태 전체 점유','90° 회전 가능','<path d="M11 3a8 8 0 0 1 8 8c0 3-1 5-3 6h11a8 8 0 1 1-8 8H11a8 8 0 0 1-8-8V11a8 8 0 0 1 8-8Z"/><circle cx="9" cy="10" r="1"/><circle cx="14" cy="10" r="1"/>'],
@@ -173,7 +174,7 @@ Object.assign(cardVisuals,{
  A022:['상대 절반 가림','상대 2차례','<path d="M2 18q16-23 32 0-16 23-32 0Z M18 3v30"/><path d="M18 13a5 5 0 0 1 0 10Z"/>'],
  A023:['증강 은닉권','획득 즉시 · 최대 2회','<rect x="6" y="3" width="24" height="30" rx="4"/><path d="m12 12 6 6 6-6m-12 12 6-6 6 6"/>'],
  A024:['버린 돌 더미 전체 → 기둥','FIFO · 전량 확인','<path d="M4 5h9m-9 7h9m-9 7h9m3-7h9l-4-4m4 4-4 4"/><ellipse cx="26" cy="29" rx="7" ry="4"/><path d="M19 24q7 7 14 0"/>'],
- A025:['무활로 집단 포획','양측 각 2차례','<circle cx="18" cy="18" r="5"/><circle cx="18" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="31" cy="18" r="3"/><circle cx="18" cy="31" r="3"/>'],
+ A025:['무활로 집단 포획','대국 종료까지','<circle cx="18" cy="18" r="5"/><circle cx="18" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="31" cy="18" r="3"/><circle cx="18" cy="31" r="3"/>'],
  A026:['숨은 지뢰 설치','접촉 시 십자 폭발','<circle cx="18" cy="18" r="8"/><path d="M18 2v8m0 16v8M2 18h8m16 0h8m-6-22-5 5M8 28l5-5"/>'],
  A027:['출발 → 도착','전송 성공 시 소멸','<ellipse cx="8" cy="18" rx="5" ry="13"/><ellipse cx="28" cy="18" rx="5" ry="13"/><path d="M10 18h16m-5-5 5 5-5 5"/>'],
  A033:['자기 돌 드래그','방향 · 세기 선택','<circle cx="10" cy="24" r="7"/><path d="m17 17 15-13m-10 0h10v10"/>'],
@@ -322,6 +323,7 @@ function stoneLabel(o){
  return (['중립','흑','백','양면'][o.side]||'')+' '+type;
 }
 function useGuide(id){
+ if(id==='A017')return '기생수 실행을 누른 뒤 일반 돌을 놓으세요. 추가 돌의 위치는 무작위입니다.';
  const s=game.s;
  if(['A004','A005'].includes(id)){
   const direction=id==='A004'?'아래 ↓':'위 ↑';
@@ -345,7 +347,7 @@ function useGuide(id){
  return ({
  A002:'매 턴 돌 1개 흡수 · 종료 시 상대에게 화이트홀 지급',A008:'보드 폭탄 선택 또는 손패 폭탄 강화',
  A012:'큰 돌 선택 · 버섯 돌 1개, 그 외 2개로 분열',A014:target?'초록 점선으로 밀기':'밀 돌을 선택하세요',A016:target?'화살표로 진행 방향 선택':'내 일반 돌을 머리로 선택',
- A022:'상대 시야 절반 제한 · 2차례',A025:'포위된 돌 포획 · 양측 각 2차례',A030:'평면 승리 6목 · 각 3차례',A031:'각자 다음 일반 돌은 기존 돌 옆에 상대 색으로 놓기',A033:'내 돌을 끌다 놓으면 발사 · 원점 복귀 또는 Esc로 취소',
+ A022:'상대 시야 절반 제한 · 2차례',A025:'포위된 돌 포획 · 대국 종료까지',A013:'판 전체 수직 착수 · 대국 종료까지',A030:'평면 승리 6목 · 대국 종료까지',A031:'각자 다음 일반 돌은 기존 돌 옆에 상대 색으로 놓기',A033:'내 돌을 끌다 놓으면 발사 · 원점 복귀 또는 Esc로 취소',
  A095:'즉시·2턴 뒤 · 버린 돌 더미 끝에 무생물 1개씩',A098:'알까기 → 당구 · 충돌 후 추가 이동',A040:'석화 1장 → 영구 석화',A045:'공생 1장 → 얽힘',A058:'폭탄 1장 → 결합 폭탄 · 합성 무료, 설치 즉시 폭발',
  A059:'폭발 대기 중인 폭탄 → 무생물',A079:'성장 방향을 고른 뒤 일반 돌 선택',A055:'버린 돌 더미 번호 선택 후 방출 위치 지정',A097:'들어갈 면을 순서대로 두 곳 선택',A027:endpoints.length?'도착할 빈칸 선택':'출발할 빈칸 선택 → 도착지 선택'
  })[id]||card(id).description;
@@ -360,7 +362,10 @@ function actionDescription(a){
  if(o&&a.second)return coord(o)+' ↔ '+pos+({A044:s.entangledHand[s.player]?' · 이동·상태 공유':' · 동반 이동',A046:' · '+(o.y===a.y?'세로':'가로')+'축 대칭',A051:' · 위치 교환'}[a.id]||'');
  return (pos?pos+' · ':'')+useGuide(a.id);
 }
-render=function(){game.init();if(!game.s.draft)revealed=false;baseRender();if(!lab||windowNet())$('stats').innerHTML='';const s=game.s,bar=$('actionbar');let html=bar.innerHTML;
+render=function(){game.init();
+ const required=(!windowNet()||net.player===game.s.player)&&game.requiredCard();
+ if(required&&selected!==required){resetInput();selected=required;}
+ if(!game.s.draft)revealed=false;baseRender();if(!lab||windowNet())$('stats').innerHTML='';const s=game.s,bar=$('actionbar');let html=bar.innerHTML;
  if(fields.has(selected))html='<button id="cancel">선택 취소</button><button id="prepareField" class="primary field-activate">'+(gravityWarning(selected)?'주의 사항 확인':confirmationCards.has(selected)?'효과 확인':esc(card(selected).name)+' 실행')+'</button>';
  if(selected==='A011'){const p=windowNet()?net.player:s.player,shape=s.shapes[p][0],cs=game.shapeCells(shape,rotation),w=(Math.max(...cs.map(c=>c[0]))+1)*40,h=(Math.max(...cs.map(c=>c[1]))+1)*40;html='<div class="shape-menu"><div class="shape-preview"><svg role="img" aria-label="'+esc(shape)+'형 블록 · '+rotation*90+'도" viewBox="'+(20+40*Math.min(...cs.map(c=>c[0])))+' '+(20+40*Math.min(...cs.map(c=>c[1])))+' '+(40*(Math.max(...cs.map(c=>c[0]))-Math.min(...cs.map(c=>c[0]))+1))+' '+(40*(Math.max(...cs.map(c=>c[1]))-Math.min(...cs.map(c=>c[1]))+1))+'">'+puyoSvg({id:'card-menu',x:0,y:0,cells:cs,side:p===0?1:2})+'<path d="M34 40h12m-6-6v12" stroke="#e99718" stroke-width="4"/></svg></div><div class="shape-controls"><button id="rotateShape">90° 회전 ↻</button><span class="shape-angle">'+esc(shape)+' · '+rotation*90+'°</span></div></div>'+html;}
  if(directionInputs[selected])html='<div class="direction-controls" role="group" aria-label="'+directionInputs[selected]+'">'+[['→',1,0],['↓',0,1],['←',-1,0],['↑',0,-1]].map(([name,dx,dy])=>`<button data-direction="${dx},${dy}" aria-pressed="${dx===direction[0]&&dy===direction[1]}">${name}</button>`).join('')+'</div>'+html;
@@ -369,9 +374,10 @@ render=function(){game.init();if(!game.s.draft)revealed=false;baseRender();if(!l
  if(s.reward)html='<strong>파란 테두리 돌 → 초록 점 선택 · 최대 '+s.reward.max+'칸</strong><button id="skipReward">현재 위치 유지</button>';
  if(s.choice)html='<strong>중앙에서 다음 천체를 선택하세요.</strong>';
  bar.innerHTML=html;
+ if(required&&$('cancel'))$('cancel').textContent=stagedAction?'실행 취소':'선택 초기화';
  if(selected){$('notice').textContent='';let details=document.createElement('details');details.className='card-details';details.innerHTML='<summary>상세 규칙</summary><p>'+esc(card(selected).rules)+'</p><p>'+esc(card(selected).details)+'</p>';
  const guide=document.createElement('p');guide.className='use-guide';
- guide.textContent=stagedAction?gravityWarning(selected)||actionDescription(stagedAction):useGuide(selected);
+ guide.textContent=(required?'이번 차례 필수 · ':'')+(stagedAction?gravityWarning(selected)||actionDescription(stagedAction):useGuide(selected));
  if(stagedAction)guide.className+=' action-summary';
  $('notice').append(guide);
  $('notice').append(details);}

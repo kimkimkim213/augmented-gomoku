@@ -5,6 +5,17 @@ const old={};for(const k of ['act','grant','canUse','available','choices','finis
 const orth=[[1,0],[0,1],[-1,0],[0,-1]],shapes={I:[[0,0],[1,0],[2,0],[3,0]],O:[[0,0],[1,0],[0,1],[1,1]],T:[[1,0],[0,1],[1,1],[2,1]],S:[[1,0],[2,0],[0,1],[1,1]],Z:[[0,0],[1,0],[1,1],[2,1]],J:[[0,0],[0,1],[1,1],[2,1]],L:[[2,0],[0,1],[1,1],[2,1]]};
 const full=catalog.filter(c=>!c.system).map(c=>({...c,tags:c.tags.filter(t=>t!=='태그 없음')}));CARDS.splice(0,CARDS.length,...full);
 for(const c of CARDS){
+ if(c.id==='A034')c.name='밑장빼기';
+ if(c.id==='A013'||c.id==='A030'){
+  c.tags=['룰 카드',...c.tags];
+  c.name=c.id==='A013'?'3차원 오목':'육목';
+  c.description=c.rules=c.id==='A013'?'대국이 끝날 때까지 판 전체에서 양쪽 모두 돌을 쌓을 수 있습니다.':'대국이 끝날 때까지 평면 승리에 같은 색 돌 6개가 필요합니다.';
+  c.details='수직 승리는 5목입니다.';
+ }
+ if(c.id==='A025'){
+  c.tags=['룰 카드',...c.tags];
+  c.description=c.rules='대국이 끝날 때까지 양쪽 모두 상하좌우가 막힌 돌 무리를 포획합니다.';
+ }
  if(c.id==='A019')c.name='미다스의 손';
  if(c.id==='A022')c.name='외눈박이';
  if(c.id==='A031')c.name='유체이탈';
@@ -54,7 +65,7 @@ P.motionDiff=function(type,before,skip=new Set()){const moves=[];for(const a of 
 // Outer edges open back into their adjacent board cell; internal exits keep their direction.
 P.portalExit=function(q){return inside(q.x+q.dx,q.y+q.dy)?{x:q.x+q.dx,y:q.y+q.dy,dx:q.dx,dy:q.dy}:{x:q.x,y:q.y,dx:-q.dx||0,dy:-q.dy||0};};
 P.visibleHand=function(p){const hidden=[...this.s.hidden[p]];return this.s.hands[p].map(id=>{const i=hidden.indexOf(id);if(i<0)return id;hidden.splice(i,1);return null;}).sort((a,b)=>a===null?b===null?0:1:b===null?-1:a.localeCompare(b));};
-P.visibleParasite=function(p,viewer=this.s.player){return p===viewer?this.s.parasite[p]:Math.max(0,this.s.parasite[p]-this.s.hidden[p].filter(id=>id==='A017').length);};
+P.visibleParasite=function(p,viewer=this.s.player){return p===viewer||this.s.ruleset!=='leaky'?this.s.parasite[p]:Math.max(0,this.s.parasite[p]-this.s.hidden[p].filter(id=>id==='A017').length);};
 P.allInValid=function(x,y){return this.s.columns.some(q=>q.x===x&&q.y===y&&q.openedTurn!==this.s.turn)&&this.s.queue.length>0&&this.s.queue.every(o=>this.eligibleStone(o)&&!o.king)&&(!this.at(x,y)||this.resistance(this.at(x,y),'stack')<=2);};
 P.pushPlan=function(o,dx,dy){if(!o||!orth.some(d=>d[0]===dx&&d[1]===dy)||!this.pushable(o)||!this.canShift(o,o.x+dx,o.y+dy))return null;return [{o,x:o.x+dx,y:o.y+dy}];};
 P.shotEligible=function(o,p=this.s.player){return o&&o.space==='board'&&o.z===0&&o.owner===p&&this.eligibleStone(o);};
@@ -170,7 +181,7 @@ P.resolveImmediateEvents=function(){
   if(s.events.includes(e))e.due=Math.max(e.due,s.turn+(e.type==='hole'?1:2));
  }
 };
-P.finish=function(sixCreated=false){this.init();const before=this.actionBefore||clone(this.s.objects);this.resolveImmediateEvents();if(this.actionBefore&&this.actionId!=='A033'){const recorded=new Set((this.s.motion||[]).flatMap(f=>f.moves.map(m=>m.id)));this.motionDiff('action',this.actionBefore,recorded);}this.contacts(before);this.capture();this.fall();if(this.s.choice||this.s.reward){this.pendingFinish=sixCreated;return;}if(this.s.go&&!this.goCreated){this.s.go[this.s.player]=Math.max(0,this.s.go[this.s.player]-1);if(this.s.go.every(n=>n===0))this.s.go=null;}if(this.s.blind[this.s.player]){const b=this.s.blind[this.s.player];b.remaining--;b.attempts=0;if(!b.remaining)this.s.blind[this.s.player]=null;}this.goCreated=false;return old.finish.call(this,sixCreated);};
+P.finish=function(sixCreated=false){this.init();const before=this.actionBefore||clone(this.s.objects);this.resolveImmediateEvents();if(this.actionBefore&&this.actionId!=='A033'){const recorded=new Set((this.s.motion||[]).flatMap(f=>f.moves.map(m=>m.id)));this.motionDiff('action',this.actionBefore,recorded);}this.contacts(before);this.capture();this.fall();if(this.s.choice||this.s.reward){this.pendingFinish=sixCreated;return;}if(this.s.blind[this.s.player]){const b=this.s.blind[this.s.player];b.remaining--;b.attempts=0;if(!b.remaining)this.s.blind[this.s.player]=null;}return old.finish.call(this,sixCreated);};
 P.consume=function(id){const s=this.s,p=s.player;if(s.life)delete s.life[p][id];s.hands[p].splice(s.hands[p].indexOf(id),1);const h=s.hidden[p].indexOf(id);if(h>=0)s.hidden[p].splice(h,1);s.stats[id].used++;this.log(`${p===0?'흑':'백'}: ${CARDS.find(c=>c.id===id).name} 사용`);};
 P.act=function(a){const s=this.init();if(s.result!==null||s.draft||s.kingPending.length||s.choice||s.reward)return this.fail('진행 중인 선택을 먼저 마치세요.');if(a?.type!=='place'&&a?.type!=='move'&&a?.type!=='card')return this.fail('올바르지 않은 입력입니다.');const before=clone(s),refs=[...s.objects,...s.queue],historyLength=this.history.length;const rollback=()=>{if(JSON.stringify(this.s)===JSON.stringify(before))return;for(const key of ['objects','queue'])before[key]=before[key].map(o=>{const ref=refs.find(t=>t.id===o.id);if(!ref)return o;for(const k of Object.keys(ref))delete ref[k];return Object.assign(ref,o);});this.s=before;this.history.length=historyLength;};this.actionBefore=clone(s.objects);this.actionId=a.type==='card'?a.id:null;let r;try{if(a.type==='card'&&(!s.hands[s.player].includes(a.id)||!this.canUse(a.id)))return this.fail('획득 조건 또는 대상 조건을 충족하지 못했습니다.');s.motion=[];s.motionId=(s.motionId||0)+1;r=this.advancedAction(a);if(r===null)r=old.act.call(this,a);if(!r.ok){rollback();return r;}if(a.id!=='A034'){const recorded=new Set((this.s.motion||[]).flatMap(f=>f.moves.map(m=>m.id)));if(a.id!=='A033')this.motionDiff('action',this.actionBefore,recorded);this.recordTurn(before);}return r;}catch(e){rollback();return this.fail('실행 검증 실패: '+e.message);}finally{this.actionBefore=null;this.actionId=null;}};
 P.recordTurn=function(before){
@@ -194,8 +205,8 @@ P.act=function(a){
  const p=s.player,hidden=[...s.hidden[p]],beforeParasite=s.parasite[p],publicParasites=s.parasite[p]-hidden.filter(id=>id==='A017').length;
  const result=applyAction.call(this,a);
  if(result.ok){
-  const id=a.type==='place'&&s.parasite[p]<beforeParasite?'A017':a.type==='card'?a.id:null;
-  if(id&&hidden.includes(id)&&(id!=='A017'||publicParasites<=0)&&this.s.hidden[p].filter(t=>t===id).length>=hidden.filter(t=>t===id).length){const i=this.s.hidden[p].indexOf(id);if(i>=0){this.s.hidden[p].splice(i,1);this.log(`${p===0?'흑':'백'}: ${CARDS.find(c=>c.id===id).name} 공개`);}}
+  const id=s.ruleset==='leaky'&&a.type==='place'&&s.parasite[p]<beforeParasite?'A017':a.type==='card'?a.id:null;
+  if(id&&hidden.includes(id)&&(a.type==='card'||publicParasites<=0)&&this.s.hidden[p].filter(t=>t===id).length>=hidden.filter(t=>t===id).length){const i=this.s.hidden[p].indexOf(id);if(i>=0){this.s.hidden[p].splice(i,1);this.log(`${p===0?'흑':'백'}: ${CARDS.find(c=>c.id===id).name} 공개`);}}
  }
  return result;
 };
@@ -209,7 +220,7 @@ P.advancedAction=function(a){const s=this.s,p=s.player,o=s.objects.find(o=>o.id=
  if(id==='A016'){if(!this.canRole(o,p)||!orth.some(d=>d[0]===a.dx&&d[1]===a.dy))return bad('자기 일반 돌과 이동 방향을 선택하세요.');o.kind='snake';o.side=0;o.snakeHead=true;s.snakes.push({head:o.id,ids:[o.id],direction:[a.dx,a.dy]});s.events.push({type:'snake',object:o.id,due:s.turn,activateNow:true});return done();}
  if(id==='A022'){s.blind[1-p]={side:this.random()<.5?'left':'right',remaining:2,attempts:0};return done();}
  if(id==='A024'){if(!this.allInValid(a.x,a.y))return bad('개방된 기둥과 전량 적층 가능한 버린 돌 더미가 필요합니다.');let z=Math.max(-1,...s.objects.filter(o=>o.space==='board'&&o.x===a.x&&o.y===a.y).map(o=>o.z))+1;const list=s.queue.splice(0);for(const t of list){Object.assign(t,{space:'board',x:a.x,y:a.y,z:z++});s.objects.push(t);}return done();}
- if(id==='A025'){s.go=[2,2];this.goCreated=true;this.capture();return done();}
+ if(id==='A025'){if(s.go)return bad('이미 바둑이 활성화되어 있습니다.');s.go=true;this.capture();return done();}
  if(id==='A026'){if(!inside(a.x,a.y)||this.at(a.x,a.y)||s.mines.some(m=>m.x===a.x&&m.y===a.y))return bad('지뢰가 없는 빈칸을 선택하세요.');s.mines.push({id:s.nextId++,x:a.x,y:a.y,owner:p});return done();}
  if(['A027','A097'].includes(id)){const ends=a.ends;if(!Array.isArray(ends)||ends.length!==2||ends.some(q=>!inside(q.x,q.y)||this.at(q.x,q.y))||ends[0].x===ends[1].x&&ends[0].y===ends[1].y)return bad('서로 다른 두 빈칸을 지정하세요.');if(id==='A097'&&ends.some(q=>!orth.some(([dx,dy])=>dx===q.dx&&dy===q.dy)))return bad('판의 경계와 직교 방향을 지정하세요.');s.links.push({id:s.nextId++,type:id==='A027'?'teleport':'portal',ends:clone(ends),owner:p,expires:id==='A097'?s.turn+6:null});return done();}
  if(id==='A008'){if(a.hand){if(this.plainBombCount(p)<=0)return bad('강화할 손패 폭탄이 없습니다.');s.redHand[p]++;}else{if(!o||o.kind!=='bomb'||o.owner!==p||o.red||o.fused)return bad('자기 대기 폭탄을 선택하세요.');o.red=true;}return done();}

@@ -157,14 +157,15 @@ $('version').onclick=()=>$('patchNotes').showModal();
 let selectedRule='classic',networkMode=false;
 const modeDialog=$('modeDialog');
 const modeDescriptions={
- classic:'손패에 시간 제한이 없습니다. 원하는 순간까지 증강을 아껴 두세요.',
- rebellion:'시작 후 정기 드래프트가 없습니다. 상대가 열린 3이나 4를 새로 만들면 나만 증강을 1장 고릅니다. 한 턴에 최대 1회입니다.',
- timed:'내 차례가 끝날 때마다 손패 수명이 1씩 줄어듭니다. 일반 6 · 희귀 5 · 영웅 4 · 전설 3차례 후 만료됩니다.'
+ classic:'가장 기본적인 오목입니다. 블랙홀과 핵폭탄을 포함합니다.',
+ rebellion:'탄압은 저항을 낳습니다. 상대가 유효한 공격을 완성할 때마다 증강을 지급받습니다.',
+ timed:'증강의 수명은 3~6차례입니다. 희귀한 증강일수록 예후가 좋지 않습니다.',
+ leaky:'개봉 후 즉시 사용하십시오.'
 };
 function openModes(network){
  networkMode=network;
  $('modeTitle').textContent=network?'기기 간 대전':'한 화면 대전';
- $('modePrompt').textContent=network?'모드를 골라 방을 만들거나, 받은 코드로 참가하세요.':'플레이할 모드를 선택하세요.';
+ $('modePrompt').textContent=network?'모드를 골라 방을 만들거나 받은 코드로 참가하세요.':'두 사람이 플레이할 모드를 고르세요.';
  $('joinByCode').hidden=!network;
  modeDialog.showModal();
  $('modeOptions').firstElementChild.focus({preventScroll:true});

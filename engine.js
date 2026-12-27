@@ -9,8 +9,8 @@ const CARDS=[
  ['A019','미다스의 손','양측 다음 일반 착수 1회씩 무생물로 변경.',['생명공학','연금술']],
  ['A018','카피바라','흑과 백 양측의 연결에 모두 포함되는 돌.',['생명공학','연금술']],
  ['A020','체공','돌을 들어 올려 3턴 뒤 원위치에 착지. 겹치면 위층에 적층.',['물리','차원']],
- ['A017','기생수','획득 즉시 적용. 다음 일반 착수에 무작위 추가 돌 1개.',['생명공학']],
- ['A030','육목','사용 이후 양측 각 3차례 동안 평면 승리에 6개 필요.',[]],
+ ['A017','기생수','발동 후 다음 일반 착수에 무작위 추가 돌 1개.',['생명공학']],
+ ['A030','육목','대국 종료까지 평면 승리에 6개 필요.',[]],
  ['A081','나이트','자기 일반 돌에 L자 행마 부여. 이동은 별도 한 차례.',['체스']],
  ['A083','룩','자기 일반 돌에 직선 최대 2칸 행마 부여. 포획 불가.',['체스']],
  ['A004','중력','8턴 동안 2턴마다 행마 돌을 획득 진영의 아래로 1칸 이동. 일반 돌은 영향 없음.',['물리']],
@@ -18,7 +18,7 @@ const CARDS=[
  ['A009','중성자별','5×5 외곽의 돌 하나를 안쪽으로 당김. 즉시 및 2·3턴 뒤 발동, 대상과 목적지 예고.',['천체','물리']],
  ['A010','대왕 돌','2×2를 차지하는 하나의 돌. 연결 판정에서 1개로 셈. 체공 불가.',[]],
  ['A012','분열','자기 대왕 돌을 원래 영역 안 무작위 두 칸의 일반 돌로 분열.',['연금술']],
- ['A013','업고놀자','선택한 칸을 좌상단으로 하는 2×2 영역을 영구 개방. 양측 모두 위로 착수 가능. 수직 5목 승리.',[]],
+ ['A013','3차원 오목','판 전체를 영구 개방. 양측 모두 위로 착수 가능. 수직 5목 승리.',[]],
  ['A021','요실금','버린 돌 더미 맨 앞 돌 하나를 선택한 3×3의 합법 위치에 무작위 방출.',['생명공학','겜블']],
  ['A031','유체이탈','양측의 다음 일반 착수 1회가 상대 색으로 바뀜. 기생수 추가 돌은 원래 색.',[]],
  ['A095','요로결석','즉시 및 2턴 뒤 무생물 돌을 하나씩 버린 돌 더미 맨 뒤에 삽입.',[]],
@@ -77,10 +77,10 @@ class Game{
  if(id==='A018')return Array.from({length:225},(_,i)=>this.placementZ(i%15,Math.floor(i/15),'capy')).some(z=>z!==null);
  return es.length>0;
  }
- grant(id,p=this.s.player){const c=CARDS.find(c=>c.id===id);if(!c)throw Error('Unknown card');if(id==='A017')this.s.parasite[p]++;else this.s.hands[p].push(id);}
+ grant(id,p=this.s.player){const c=CARDS.find(c=>c.id===id);if(!c)throw Error('Unknown card');if(id==='A017'&&this.s.ruleset==='leaky')this.s.parasite[p]++;else this.s.hands[p].push(id);}
  acquire(id,p=this.s.player){this.grant(id,p);this.log(`${p===0?'흑':'백'}: ${CARDS.find(c=>c.id===id).name} 획득`);}
  fail(t){return {ok:false,error:t};}
- available(id,p=this.s.player){return id!=='A003'&&!(this.s.hands[p].includes(id)&&id!=='A017')&&this.canUse(id,p);}
+ available(id,p=this.s.player){return id!=='A003'&&!this.s.hands[p].includes(id)&&this.canUse(id,p);}
  vortexFree(x,y){return inside(x,y)&&inside(x+1,y+1)&&!this.s.events.some(e=>e.type==='vortex'&&Math.abs(e.x-x)<2&&Math.abs(e.y-y)<2);}
  hasVortexSpace(){for(let y=0;y<14;y++)for(let x=0;x<14;x++)if(this.vortexFree(x,y))return true;return false;}
  canRole(o,p){return o&&o.space==='board'&&o.z===0&&o.kind==='normal'&&o.owner===p&&o.side===(1<<p)&&!o.role&&!o.king;}
@@ -121,7 +121,7 @@ class Game{
  hasAction(p){for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(this.placementZ(x,y)!==null)return true;return this.s.hands[p].some(id=>this.canUse(id,p))||this.s.objects.some(o=>o.owner===p&&o.role&&Array.from({length:225},(_,i)=>({x:i%15,y:Math.floor(i/15)})).some(q=>this.legalMove(o,q.x,q.y,p)));}
  autoPass(){const s=this.s;if(s.result!==null||s.draft||s.kingPending.length)return;if(!this.hasAction(s.player)){if(!this.hasAction(1-s.player)){s.result='draw';this.log('양측 합법 행동 없음 · 무승부');}else{this.log('합법 행동 없음 · 자동 패스');this.finish();}}}
  act(a){const s=this.s;if(s.result!==null||s.draft||s.kingPending.length)return this.fail('드래프트 또는 킹 지정을 먼저 마치세요.');const p=s.player,o=s.objects.find(o=>o.id===a.target);let sixCreated=false;
- if(a.type==='place'){const z=this.placementZ(a.x,a.y);if(z===null)return this.fail('착수할 수 없는 위치입니다.');const kind=this.placementKind(p),placed=this.stone(a.x,a.y,p,kind,z);s.lastPlacementId=placed.id;if(kind==='normal'&&s.ghost?.[p]){placed.side=1<<(1-p);s.ghost[p]=0;if(s.ghost.every(n=>n===0))s.ghost=null;}this.log(`${p===0?'흑':'백'} 착수 · ${a.x+1},${a.y+1}`);if(s.parasite[p]){s.parasite[p]--;s.stats.A017.used++;const empty=this.empty();if(empty.length){const q=this.pick(empty);this.stone(q.x,q.y,p,kind);this.log('기생수 · 추가 착수');}}
+ if(a.type==='place'){const z=this.placementZ(a.x,a.y);if(z===null)return this.fail('착수할 수 없는 위치입니다.');const kind=this.placementKind(p),placed=this.stone(a.x,a.y,p,kind,z);s.lastPlacementId=placed.id;if(kind==='normal'&&s.ghost?.[p]){placed.side=1<<(1-p);s.ghost[p]=0;if(s.ghost.every(n=>n===0))s.ghost=null;}this.log(`${p===0?'흑':'백'} 착수 · ${a.x+1},${a.y+1}`);if(s.parasite[p]){s.parasite[p]--;if(s.ruleset==='leaky')s.stats.A017.used++;const empty=this.empty();if(empty.length){const q=this.pick(empty);this.stone(q.x,q.y,p,kind);this.log('기생수 · 추가 착수');}}
   if(kind!=='normal'){
    const left=s.forcedPlacement.left;
    left[p]--;
@@ -138,11 +138,15 @@ class Game{
  else if(id==='A001'){if(!this.vortexFree(a.x,a.y))return this.fail('판 안의 겹치지 않는 2×2 영역을 선택하세요.');s.events.push({type:'vortex',x:a.x,y:a.y,due:s.turn,remaining:2,activateNow:true});}
  else if(['A004','A005'].includes(id)){if(!this.canUse(id,p))return this.fail('현재 중력 조건을 충족하지 않습니다.');const type=id==='A004'?'gravity':'anti',active=s.events.find(e=>e.type===type),entry=s.gravityEntry&&s.turn<s.gravityEntry.until?s.gravityEntry:null,overlap=this.zeroGravity()||s.events.some(e=>['gravity','anti'].includes(e.type)&&e.type!==type)||entry&&entry.type!==type,until=s.turn+8;if(active){active.reapplied=true;s.gravityEntry={type,until};}else{s.events.push({type,owner:p,dy:id==='A004'?1:-1,due:s.turn+2,remaining:4});if(entry)s.gravityEntry={...entry,until};}if(overlap)s.zeroGravityUntil=until;}
  else if(id==='A095'){s.events.push({type:'kidney',owner:p,due:s.turn,remaining:2,activateNow:true});}
+ else if(id==='A017')s.parasite[p]++;
  else if(id==='A031'){if(s.ghost)return this.fail('유체이탈 효과가 이미 활성화되어 있습니다.');s.ghost=[1,1];}
- else if(id==='A013'){if(!this.canOpenArea(a.x,a.y))return this.fail('판 안의 2×2 영역 중 아직 열리지 않은 칸이 필요합니다.');for(const q of this.columnArea(a.x,a.y))if(!this.columnOpen(q.x,q.y))s.columns.push({...q,openedTurn:s.turn});}
+ else if(id==='A013'){
+  if(!this.canUse(id,p))return this.fail('이미 판 전체에 돌을 쌓을 수 있습니다.');
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!this.columnOpen(x,y))s.columns.push({x,y,openedTurn:s.turn});
+ }
  else if(id==='A012'){if(!o||o.space!=='board'||o.kind!=='giant'||o.owner!==p)return this.fail('자기 대왕 돌을 선택하세요.');const cs=this.footprint(o),chosen=[];while(chosen.length<(this.isMushroomLarge(o)?1:2))chosen.push(cs.splice(Math.floor(this.random()*cs.length),1)[0]);this.remove(o);for(const q of chosen){const n=this.stone(q.x,q.y,o.owner,'normal',o.z);n.side=o.side;}}
  else if(id==='A021'){const sites=this.releaseSites(a);if(!sites.length)return this.fail('버린 돌 더미 맨 앞 돌을 방출할 공간이 없습니다.');const q=this.pick(sites),t=s.queue.shift();Object.assign(t,{space:'board',x:q.x,y:q.y,z:0});s.objects.push(t);}
- else if(id==='A030'){if(s.six)return this.fail('육목이 이미 활성화되어 있습니다.');s.six=[3,3];sixCreated=true;}
+ else if(id==='A030'){if(s.six)return this.fail('육목이 이미 활성화되어 있습니다.');s.six=true;}
  else if(id==='A020'){if(!o||o.space!=='board'||!this.eligibleStone(o))return this.fail('체공시킬 돌을 선택하세요.');o.space='air';s.events.push({type:'air',object:o.id,due:s.turn+3});}
  else if(id==='A014'){if(!this.pushable(o)||Math.abs(o.x-a.x)+Math.abs(o.y-a.y)!==1||!this.canShift(o,a.x,a.y))return this.fail('대상에서 상하좌우 한 칸의 빈칸을 선택하세요.');o.x=a.x;o.y=a.y;}
  else if(['A081','A083'].includes(id)){if(!this.canRole(o,p))return this.fail('자기 진영의 지상 일반 돌에 부여하세요.');o.role=id==='A081'?'knight':'rook';o.rebuild=!!s.kingLost[p];}

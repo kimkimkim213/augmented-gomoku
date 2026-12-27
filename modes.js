@@ -3,10 +3,29 @@
  else install(root.Gomoku);
 })(globalThis,function(api){
  const {Game,CARDS}=api,P=Game.prototype;
- api.rulesets={classic:'기본',timed:'시한부',rebellion:'반란 오목'};
+ api.rulesets={classic:'기본',timed:'시한부',rebellion:'반란 오목',leaky:'인스턴트 증강'};
+ // Draft cards take precedence over a white hole awarded by a board event.
+ P.requiredCard=function(){
+  const s=this.s;
+  if(s.ruleset!=='leaky'||s.result!==null||s.draft||s.choice||s.reward||s.kingPending.length)return null;
+  const hand=s.hands[s.player];
+  return hand.find(id=>id!=='A003')||hand[0]||null;
+ };
+ const pass=P.autoPass;
+ P.autoPass=function(){
+  const s=this.s,p=s.player;
+  for(let id=this.requiredCard();id&&!this.canUse(id,p);id=this.requiredCard()){
+   // A card may lose its last target while the other player acts.
+   expire(this,p,id);
+   if(id==='A003'&&s.whiteCredits)s.whiteCredits[p]=0;
+  }
+  return pass.call(this);
+ };
  const act=P.act;
  P.act=function(action){
   const s=this.s;
+  const required=this.requiredCard();
+  if(required&&(action?.type!=='card'||action.id!==required))return this.fail('인스턴트 증강에서는 이번 증강을 먼저 사용하세요.');
   if(s.ruleset==='rebellion'&&this.attackTurn!==s.turn){
    this.attackTurn=s.turn;
    this.priorAttacks=this.forcingLines(s.objects,s.player,true);
@@ -62,12 +81,12 @@
   const s=g.s,i=s.hands[p].indexOf(id);
   if(i<0)return;
   s.hands[p].splice(i,1);
-  delete s.life[p][id];
+  if(s.life)delete s.life[p][id];
   const h=s.hidden[p].indexOf(id);
   if(h>=0)s.hidden[p].splice(h,1);
   if(id==='A011')s.shapes[p].shift();
   for(const field of api.upgradeFields[id]||[])s[field][p]=0;
-  g.log((p?'백':'흑')+' · '+(h>=0?'비공개 증강':byId.get(id).name)+' 만료');
+  g.log((p?'백':'흑')+' · '+(h>=0?'비공개 증강':byId.get(id).name)+(s.ruleset==='leaky'?' 사용 불가로 소멸 · 차례 유지':' 만료'));
  }
  P.ageHand=function(){
   const s=this.s,p=s.player;
@@ -88,7 +107,12 @@
  };
  P.resolveDraft=function(){
   const s=this.s,d=s.draft;
-  if(!s.life||!d||d.chosen.includes(null))return resolve.call(this);
+  if(!d||d.chosen.includes(null))return resolve.call(this);
+  if(!s.life){
+   resolve.call(this);
+   if(d.opening&&s.ruleset==='leaky')this.autoPass();
+   return;
+  }
   const changes=[{},{}];
   d.chosen.forEach((id,p)=>{
    if(!Object.hasOwn(effects,id))return;

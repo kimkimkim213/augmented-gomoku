@@ -136,8 +136,8 @@ P.syncEntanglement=function(){const objects=[...this.s.objects,...this.s.queue],
  for(const o of objects.filter(o=>o.space==='board'))if(links.some(b=>b.ids.includes(o.id)))for(const q of this.footprint(o)){if(!inside(q.x,q.y)||objects.some(t=>t!==o&&t.space==='board'&&t.z===o.z&&this.footprint(t).some(c=>c.x===q.x&&c.y===q.y)))throw Error('얽힘 변환 공간이 막혔습니다.');}
 };
 P.tickPetrification=function(){for(const o of [...this.s.objects,...this.s.queue]){const t=o.petrified;if(t&&t.caster!==this.s.player&&t.created<this.s.turn&&t.lastTick!==this.s.turn){t.lastTick=this.s.turn;if(--t.remaining<=0){o.kind=t.kind;o.side=t.side;o.role=t.role;if(t.generatedCells)delete o.cells;delete o.petrified;if(t.rebuild)o.rebuild=true;}}if(o.diamagneticUntil!==undefined&&o.diamagneticUntil<=this.s.turn){delete o.diamagnetic;delete o.diamagneticUntil;}}};
-const freeCards=new Set(['A019','A096','A095','A050','A053','A059','A013','A081','A082','A083','A044','A046','A027','A097']);
-P.isFreeCard=function(id){return freeCards.has(id);};
+const freeCards=new Set(['A017','A019','A096','A095','A050','A053','A059','A013','A081','A082','A083','A044','A046','A027','A097']);
+P.isFreeCard=function(id){return freeCards.has(id)&&!(id==='A017'&&this.s.ruleset==='leaky');};
 const usableBeforeLimit=P.canUse;
 P.canUse=function(id,p=this.s.player){
  if(freeCards.has(id)&&p===this.s.player&&this.s.freeCardTurn===this.s.turn&&!this.buildingDraft&&!this.s.draft)return false;
@@ -179,12 +179,11 @@ P.forcingLines=function(objects,p,attacksOnly=false){
     if(ids.size+gaps.length<goal)continue;
     if(!gaps.length)lines.set(cells.join(','),goal+'목');
     else if(gaps.length===1){
-     if(!attacksOnly){fours.set(gaps[0],dx+','+dy);break;}
      if(!fours.has(gaps[0]))fours.set(gaps[0],[]);
      fours.get(gaps[0]).push({axis:dx+','+dy,ids});
     }
     else for(const a of gaps){
-     const key=attacksOnly?a+':'+[...ids].join(','):a;
+     const key=a+':'+[...ids].join(',');
      if(!extensions.has(key))extensions.set(key,{a,ids,ends:new Set()});
      extensions.get(key).ends.add(a===gaps[0]?gaps[1]:gaps[0]);
     }
@@ -201,13 +200,15 @@ P.forcingLines=function(objects,p,attacksOnly=false){
   for(const t of threes)attacks.add('3:'+t.axis+':'+[...t.ids].join(','));
   return attacks;
  }
+ // A 33 or 34 must share a stone. Two separate winning points still force a win.
+ const crosses=(t,u)=>t.axis!==u.axis&&[...t.ids].some(id=>u.ids.has(id));
  const points=[...fours.keys()].sort((a,b)=>a-b);
  for(const [i,a] of points.entries()){
   for(const b of points.slice(i+1))lines.set('4:'+a+':'+b,'열린 4 또는 44');
-  for(const t of threes)if(t.axis!==fours.get(a)&&a!==t.a&&!t.ends.has(a))lines.set('34:'+a+':'+t.key,'34');
+  for(const t of threes)if(a!==t.a&&!t.ends.has(a)&&fours.get(a).some(f=>crosses(t,f)))lines.set('34:'+a+':'+t.key,'34');
  }
  for(const [i,t] of threes.entries())for(const u of threes.slice(i+1))
-  if(t.axis!==u.axis&&![t.a,...t.ends].some(a=>a===u.a||u.ends.has(a)))lines.set('33:'+t.key+':'+u.key,'33');
+  if(crosses(t,u)&&![t.a,...t.ends].some(a=>a===u.a||u.ends.has(a)))lines.set('33:'+t.key+':'+u.key,'33');
  return lines;
 };
 P.movementThreat=function(before,p){
