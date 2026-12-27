@@ -22,7 +22,13 @@ const additions=[
  ['A082','체스-비숍','내 일반 돌을 비숍으로 바꿉니다.'],
  ['A099','변온동물','변온동물을 놓습니다.']
 ];
-for(const [id,name,description] of additions)CARDS.push({id,name,description,tags:id==='A082'?['체스']:[],rules:description,details:'',system:false});
+const additionTags={
+ A035:['연금술'],A036:['연금술'],A039:['생명공학','연금술'],A040:['생명공학','연금술'],
+ A044:['생명공학','결속'],A045:['물리','결속'],A046:['결속','차원'],A049:['물리','기계'],
+ A050:['물리','연금술'],A051:['차원'],A053:['보호'],A055:['재활용'],
+ A058:['기계','폭발물'],A059:['폭발물','보호'],A079:['대규모','이세계'],A082:['체스'],A099:['생물','생명공학']
+};
+for(const [id,name,description] of additions)CARDS.push({id,name,description,tags:additionTags[id],rules:description,details:'',system:false});
 CARDS.find(c=>c.id==='A049').rules='설치 즉시, 이후 매 턴 상하좌우 두 칸 안에서 가장 가까운 이동 가능한 돌 하나를 한 칸 당깁니다.';
 CARDS.find(c=>c.id==='A050').rules='돌 하나를 골라 다른 효과에 의해 강제로 움직이지 않게 합니다.';
 CARDS.find(c=>c.id==='A053').rules='선택한 돌이 제거될 때 한 번만 막아 줍니다.';

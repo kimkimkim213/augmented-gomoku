@@ -72,3 +72,14 @@ test('등급별 추첨 가중치와 기존 수명 유지',()=>{
  const tiers={일반:[100,6],희귀:[75,5],영웅:[55,4],전설:[35,3]};
  for(const c of CARDS)assert.deepEqual([c.weight,c.life],tiers[c.tier],c.id);
 });
+test('모든 증강의 분류와 회오리 전설 등급',()=>{
+ for(const c of CARDS){
+  assert.ok(c.tags.length>=1&&c.tags.length<=3,c.id);
+  assert.equal(new Set(c.tags).size,c.tags.length);
+  assert.ok(c.tags.every(t=>t.trim()&&!['강화','태그 없음'].includes(t)),c.id);
+ }
+ const vortex=CARDS.find(c=>c.id==='A001');
+ assert.deepEqual([vortex.tier,vortex.weight,vortex.life],['전설',35,3]);
+ assert.deepEqual(vortex.tags,['물리','이세계']);
+ for(const id of ['A002','A003'])assert.deepEqual(CARDS.find(c=>c.id===id).tags,['천체','차원','재활용']);
+});

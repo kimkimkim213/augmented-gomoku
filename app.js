@@ -44,7 +44,7 @@ const cardVisuals={
  A083:['일반 돌 → 룩','이동은 1턴','<path d="M8 5v9l4 4-2 9H7v5h24v-5h-3l-2-9 4-4V5h-6v5h-4V5h-5v5h-2V5Zm4 13h14M10 27h18"/>']
 };
 for(const c of CARDS)if(!cardVisuals[c.id])cardVisuals[c.id]=['대상 선택','1회 사용','<circle cx="18" cy="18" r="12"/><path d="M18 8v20M8 18h20"/>'];
-function cardArt(id,c=card(id)){const v=cardVisuals[id];return '<span class="card-icon" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+v[2]+'</svg></span><span class="tag">'+esc(c.tags.join(' · ')||'규칙 변경')+'</span>';}
+function cardArt(id,c=card(id)){const v=cardVisuals[id];return '<span class="card-icon" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+v[2]+'</svg></span><span class="tag">'+esc(c.tags.includes('시한부')?'시한부 전용':c.tags.join(' · '))+'</span>'+(c.upgrade?'<span class="tier">강화</span>':'');}
 function cardMeta(id){
  const [effect,timing]=cardVisuals[id],cost={A023:'행동 비용 없음',A034:'복원 후 재행동'}[id];
  const tags=id==='A001'?['2×2',timing]:id==='A096'?[effect]:['A019','A030'].includes(id)?[timing]:effect==='대상 선택'&&timing==='1회 사용'?[]:[effect,timing];
