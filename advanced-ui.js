@@ -146,7 +146,7 @@ function specialChanges(before,now){
  }
  for(const [id,title,detail]of [['A008','적색거성 강화','폭탄이 3×3 초신성으로 강화됐습니다.'],['A098','당구 강화','연쇄 충돌 뒤 정밀 이동 보상을 받을 수 있습니다.']])if(now.stats[id].used>before.stats[id].used)events.push({title,detail});
  
- if(now.columns.length===225&&before.columns.length<225)events.push({title:'3차원 오목 시작',detail:'판 전체에 돌을 쌓을 수 있습니다. 수직 5목으로 승리합니다.'});
+ if(now.columns.length===225&&before.columns.length<225)events.push({title:'3차원 오목 시작',detail:'판 전체에 돌을 쌓을 수 있습니다. 한 층씩 오르내리는 사선도 5목이면 승리합니다.'});
  if(now.six&&!before.six)events.push({title:'육목 시작',detail:'대국이 끝날 때까지 평면에서 6개를 연결해야 승리합니다.'});
  if(now.go&&!before.go)events.push({title:'바둑 시작',detail:'대국 종료까지 둘러싸인 일반 돌을 포획합니다.'});
  if(now.ghost?.some((v,i)=>v>(before.ghost?.[i]||0)))events.push({title:'유체이탈',detail:'각자의 다음 일반 착수가 상대 색으로 바뀝니다.'});

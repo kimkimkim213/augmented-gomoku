@@ -18,7 +18,7 @@ const CARDS=[
  ['A009','중성자별','5×5 외곽의 돌 하나를 안쪽으로 당김. 즉시 및 2·3턴 뒤 발동, 대상과 목적지 예고.',['천체','물리']],
  ['A010','대왕 돌','2×2를 차지하는 하나의 돌. 연결 판정에서 1개로 셈. 체공 불가.',[]],
  ['A012','분열','자기 대왕 돌을 원래 영역 안 무작위 두 칸의 일반 돌로 분열.',['연금술']],
- ['A013','3차원 오목','판 전체를 영구 개방. 양측 모두 위로 착수 가능. 수직 5목 승리.',[]],
+ ['A013','3차원 오목','판 전체를 영구 개방. 양측 모두 위로 착수 가능. 수직·입체 사선 5목 승리.',[]],
  ['A021','요실금','버린 돌 더미 맨 앞 돌 하나를 선택한 3×3의 합법 위치에 무작위 방출.',['생명공학','겜블']],
  ['A031','유체이탈','양측의 다음 일반 착수 1회가 상대 색으로 바뀜. 기생수 추가 돌은 원래 색.',[]],
  ['A095','요로결석','즉시 및 2턴 뒤 무생물 돌을 하나씩 버린 돌 더미 맨 뒤에 삽입.',[]],
@@ -88,7 +88,32 @@ class Game{
  startDraft({opening=false,recipient=null}={}){if(!opening&&recipient===null)this.s.counts=this.s.counts.map(n=>n-3);this.s.draft={...(opening?{opening:true}:{}),offers:[0,1].map(p=>recipient===null||recipient===p?this.choices(p):[]),chosen:[null,null]};for(let p=0;p<2;p++)if(!this.s.draft.offers[p].length)this.s.draft.chosen[p]='skip';this.log(recipient===null?'공동 드래프트: 각자 비공개 선택':'반란 오목 · '+(recipient?'백':'흑')+' 단독 드래프트');this.resolveDraft();}
  choose(p,id){const d=this.s.draft;if(!d||d.chosen[p]!==null||!d.offers[p].includes(id))return this.fail('선택할 수 없는 카드입니다.');d.chosen[p]=id;this.resolveDraft();return {ok:true};}
  resolveDraft(){const d=this.s.draft;if(!d||d.chosen.some(x=>x===null))return;for(let p=0;p<2;p++)if(d.chosen[p]!=='skip'){this.s.stats[d.chosen[p]].selected++;this.acquire(d.chosen[p],p);}this.applyLifeChanges(d);this.s.draft=null;if(!d.opening)this.advance();}
- hasWinningLine(p){const belongs=o=>o&&(o.side&(1<<p));let won=false;for(const o of this.s.objects){if(o.space!=='board'||!belongs(o))continue;for(const q of this.footprint(o)){if(o.z===0)for(const [dx,dy] of dirs){if(belongs(this.at(q.x-dx,q.y-dy)))continue;const ids=new Set();let n=0,t;while((t=this.at(q.x+n*dx,q.y+n*dy))&&belongs(t)){ids.add(t.id);n++;}if(ids.size>=(this.s.six?6:5))won=true;}if(!belongs(this.at(q.x,q.y,o.z-1))){let n=0;while(belongs(this.at(q.x,q.y,o.z+n)))n++;if(n>=5)won=true;}}}return won;}
+ winningLine(p){
+  const spatial=this.s.columns.length===N*N;
+  const axes=dirs.map(([x,y])=>[x,y,0]);
+  axes.push([0,0,1]);
+  if(spatial)for(const [x,y] of dirs)axes.push([x,y,1],[x,y,-1]);
+  const cells=new Map();
+  const key=(x,y,z)=>x+','+y+','+z;
+  for(const o of this.s.objects){
+   if(o.space!=='board'||!(o.side&(1<<p)))continue;
+   for(const {x,y} of this.footprint(o))cells.set(key(x,y,o.z),{x,y,z:o.z,id:o.id});
+  }
+  for(const {x,y,z} of cells.values())for(const [dx,dy,dz] of axes){
+   if(!dz&&z!==0&&!spatial)continue;
+   if(cells.has(key(x-dx,y-dy,z-dz)))continue;
+   const need=!dz&&this.s.six?6:5;
+   const line=[],ids=new Set();
+   for(let i=0;;i++){
+    const cell=cells.get(key(x+i*dx,y+i*dy,z+i*dz));
+    if(!cell)break;
+    line.push(cell);ids.add(cell.id);
+    if(ids.size>=need)return line;
+   }
+  }
+  return null;
+ }
+ hasWinningLine(p){return !!this.winningLine(p);}
  victory(){const winners=[0,1].filter(p=>this.hasWinningLine(p));if(winners.length){this.s.result=winners.length===2?'draw':winners[0];this.log(winners.length===2?'동시 승리 → 무승부':(winners[0]===0?'흑':'백')+' 승리');}return this.s.result!==null;}
  remove(o){if(!o)return;if(o.king){const p=o.owner;this.s.kingLost[p]=true;for(const a of [...this.s.objects,...this.s.queue])if(a.owner===p){a.role=null;delete a.rebuild;}this.log(`${p===0?'흑':'백'} 킹 상실 · 기존 행마 해제`);}this.s.objects=this.s.objects.filter(a=>a.id!==o.id);this.s.queue=this.s.queue.filter(a=>a.id!==o.id);this.s.events=this.s.events.filter(e=>e.object!==o.id);}
  absorb(o){if(o.king)this.remove(o);else{this.s.objects=this.s.objects.filter(a=>a.id!==o.id);o.space='queue';o.source='blackhole';this.s.queue.push(o);}this.log('블랙홀 흡수 → 버린 돌 더미');}

@@ -10,7 +10,7 @@ for(const c of CARDS){
   c.tags=['룰 카드',...c.tags];
   c.name=c.id==='A013'?'3차원 오목':'육목';
   c.description=c.rules=c.id==='A013'?'대국이 끝날 때까지 판 전체에서 양쪽 모두 돌을 쌓을 수 있습니다.':'대국이 끝날 때까지 평면 승리에 같은 색 돌 6개가 필요합니다.';
-  c.details='수직 승리는 5목입니다.';
+  c.details='수직과 3차원 오목의 입체 사선은 5목입니다.';
  }
  if(c.id==='A025'){
   c.tags=['룰 카드',...c.tags];
