@@ -28,30 +28,48 @@ window.addEventListener?.('keydown',e=>{
  dock.append(heading,actions);document.body.append(dock);
  const strip=document.createElement('div'),turnLabel=document.createElement('strong'),handLink=document.createElement('button');
  strip.className='compact-turn';
- handLink.onclick=()=>$('hand').scrollIntoView({block:'start'});
+ handLink.onclick=()=>{
+  const hand=$('hand');
+  hand.scrollTop=0;
+  (hand.firstElementChild||hand).scrollIntoView({block:'nearest'});
+ };
  strip.append(turnLabel,handLink);
- document.querySelector?.('.arena')?.prepend(strip);
+ const arena=document.querySelector('.arena'),rail=document.createElement('div');
+ rail.className='landscape-controls';
+ arena.prepend(strip);
  let actionParent=null,lastBoardCard=null,lastDockAction=null;
- function syncControls(){
+ function syncControls(resizing=false){
   const bar=$('actionbar'),s=game.s;
-  turnLabel.textContent=$('turn').textContent;
+  turnLabel.textContent=[$('turn').textContent,nextBomb()].filter(Boolean).join('\n');
   const count=s.hands[windowNet()?net.player:s.player].length;
   handLink.textContent='보유 증강 '+count+'장 ↓';
   handLink.disabled=!count;
   if(bar.parentNode&&bar.parentNode!==actions)actionParent=bar.parentNode;
   const modal=!!document.querySelectorAll?.('dialog[open]').length;
-  const active=window.innerWidth<=760&&!document.body.classList.contains?.('at-home')&&!modal&&s.result===null&&!!(selected||target||s.reward||s.kingPending.length);
+  const landscape=shortLandscape.matches;
+  if(landscape&&!rail.isConnected){
+   rail.append(strip,boardHud,dock);
+   arena.append(rail);
+  }else if(!landscape&&rail.isConnected){
+   arena.prepend(strip);
+   arena.append(boardHud);
+   document.body.append(dock);
+   rail.remove();
+  }
+  const active=(window.innerWidth<=760||landscape)&&!document.body.classList.contains?.('at-home')&&!modal&&s.result===null&&!!(selected||target||s.reward||s.kingPending.length);
   dock.hidden=!active;document.body.classList[active?'add':'remove']('mobile-actions-open');
   const action=selected??s.reward??s.kingPending[0]??target;
   if(active){
-   if(action!==lastDockAction)dock.scrollTop=0;
-   heading.textContent=selected?card(selected).name:s.reward?'당구 보상 이동':s.kingPending.length?'킹 지정':'기물 이동';
+   if(action!==lastDockAction){dock.scrollTop=0;rail.scrollTop=0;}
+   const label=selected?card(selected).name:s.reward?'당구 보상 이동':s.kingPending.length?'킹 지정':'기물 이동';
+   heading.textContent=[name(s.player)+' 차례',label,selected?cardActionHint(selected):''].filter(Boolean).join(' · ');
    if(bar.parentNode!==actions)actions.append(bar);
    document.body.style.setProperty?.('--mobile-action-height',Math.ceil(dock.getBoundingClientRect().height)+'px');
-   if(selected!==lastBoardCard && positionCards.has(selected)){
-    const board=$('board'),bounds=board.getBoundingClientRect();
-    if(bounds.top<0 || bounds.bottom>dock.getBoundingClientRect().top)
-     board.scrollIntoView?.({block:'center',behavior:'instant'});
+   if((selected!==lastBoardCard||resizing===true)&&positionCards.has(selected)){
+    const bounds=$('board').getBoundingClientRect(),limit=landscape?window.innerHeight:dock.getBoundingClientRect().top;
+    const top=landscape?arena.getBoundingClientRect().top:strip.getBoundingClientRect().top;
+    const start=bounds.bottom-top+8<=limit?top:bounds.top;
+    if(start<0||bounds.bottom>limit-8||landscape)window.scrollBy({top:start-4,behavior:'instant'});
    }
   }else if(bar.parentNode===actions&&actionParent)actionParent.append(bar);
   lastDockAction=active?action:null;
@@ -81,15 +99,17 @@ window.addEventListener?.('keydown',e=>{
  }
  const previousRender=render;render=function(){
   const active=document.activeElement,boardFocus=active?.dataset?.x!==undefined&&$('board').contains?.(active),controlId=$('actionbar').contains?.(active)?active?.id:null;
+  const touchCard=active?.dataset?.card&&!active.matches?.(':focus-visible')&&window.matchMedia?.('(pointer: coarse)').matches;
   previousRender();syncControls();whiteReceipt();
   if(game.s.draft||game.s.result!==null||document.querySelectorAll?.('dialog[open]').length)return;
   const entering=selected&&(active?.dataset?.card===selected||controlId==='changeTarget');
+  if(entering&&touchCard)return;
   if(entering&&selected==='A055')$('actionbar').querySelector?.('[data-smuggle]')?.focus({preventScroll:true});
   else if(entering&&fields.has(selected))$('actionbar').querySelector?.('button:not(#cancel):not(:disabled)')?.focus({preventScroll:true});
   else if(boardFocus||entering||selected==='A055'&&active?.dataset?.smuggle)$('board').querySelector?.(`.hit[data-x="${keyboardPoint.x}"][data-y="${keyboardPoint.y}"]`)?.focus({preventScroll:true});
   else if(controlId)$(controlId)?.focus?.({preventScroll:true});
  };
- window.addEventListener?.('resize',syncControls);
+ window.addEventListener?.('resize',()=>syncControls(true));
  document.addEventListener('click',syncControls);
  // Native dialogs can close without rebuilding the game UI.
  document.addEventListener('close',syncControls,true);

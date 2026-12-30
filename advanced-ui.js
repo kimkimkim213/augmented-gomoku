@@ -44,6 +44,17 @@ document.addEventListener('keydown',e=>{
  e.preventDefault();e.stopImmediatePropagation();boardPeeks.get(dialog).button.onclick();
 },true);
 let draftModalGame=null,draftModalPhase='';
+const draftScroller=$('dialogCards').parentElement;
+function syncDraftOverflow(){
+ const more=$('overlay').open&&game.s.draft&&revealed&&draftScroller.scrollHeight>draftScroller.clientHeight+draftScroller.scrollTop+4;
+ draftScroller.classList.toggle('has-more-cards',!!more);
+}
+draftScroller.addEventListener('scroll',syncDraftOverflow);
+if(typeof ResizeObserver!=='undefined'){
+ const observer=new ResizeObserver(syncDraftOverflow);
+ observer.observe(draftScroller);
+ observer.observe($('dialogCards'));
+}
 function syncDraftModal(){
  const dialog=$('overlay'),d=game.s.draft;
  if(dialog.hidden||!d){
@@ -55,6 +66,7 @@ function syncDraftModal(){
  const phase=p+':'+(d.chosen[p]!==null?'waiting':revealed?'choosing':'reveal');
  syncBoardPeek(dialog,game.s.draftRound+':'+phase,'증강 선택으로');
  if(!wasOpen)dialog.showModal?.();
+ syncDraftOverflow();
  if(draftModalGame!==game||draftModalPhase!==phase){
   draftModalGame=game;draftModalPhase=phase;
   const focus=d.chosen[p]!==null?$('dialogTitle'):revealed?dialog.querySelector?.('[data-choice]'):$('reveal');
@@ -74,9 +86,18 @@ function renderDraftTools(){
  if(!same||refreshed)$('dialogCards').classList.remove('draft-refreshed');
  if(refreshed){void $('dialogCards').offsetWidth;$('dialogCards').classList.add('draft-refreshed');}
  draftToolsGame=game;draftToolsKey=key;draftToolsOffers=offers;
+ if(!s.rerolls[p]&&!s.poker[p]){
+  if(restoreFocus)$('dialogTitle').focus({preventScroll:true});
+  return;
+ }
+ $('dialogCards').before(tools);
  tools.hidden=false;
  if(s.poker[p]){const label=document.createElement('label');label.className='draft-conceal';label.innerHTML='<input id="hideDraft" type="checkbox"> 은닉권 사용 ('+s.poker[p]+'회)';tools.append(label);}
 
+ if(!s.rerolls[p]){
+  if(restoreFocus)$('dialogTitle').focus({preventScroll:true});
+  return;
+ }
  const btn=document.createElement('button');btn.id='rerollDraft';btn.type='button';btn.dataset.player=p;btn.disabled=!s.rerolls[p]||!!(windowNet()&&net.busy);
  btn.setAttribute?.('aria-label','증강 후보 다시 뽑기, 리롤권 '+s.rerolls[p]+'회 남음');
  btn.innerHTML='<span class="reroll-icon" aria-hidden="true">↻</span><span>다시 뽑기</span><span class="reroll-count">'+s.rerolls[p]+'</span>';tools.append(btn);
@@ -91,17 +112,23 @@ const confirmationCards=new Set(['A001','A024','A027','A097','A034']);
 let invalidTargetTimer=null;
 const targetNotice=document.createElement('section');targetNotice.id='targetNotice';targetNotice.className='target-notice';targetNotice.hidden=true;targetNotice.setAttribute?.('role','alert');document.body.append(targetNotice);
 const aimCancel=document.createElement('button');aimCancel.id='aimCancel';aimCancel.className='aim-cancel';aimCancel.textContent='위치 선택 취소';aimCancel.hidden=true;aimCancel.onclick=()=>{resetInput();render();};document.body.append(aimCancel);
-function rejectTarget(reason){message=reason;showTargetNotice('선택할 수 없습니다',reason);render();return false;}
+function rejectTarget(reason){
+ message=reason;
+ if(stagedAction||inspectionMode||game.s.draft||game.s.choice)showTargetNotice('선택할 수 없습니다',reason);
+ else targetNotice.hidden=true;
+ render();return false;
+}
 function showBlindFailure(lost){
  const n=lost?3:game.s.blind[windowNet()?net.player:game.s.player]?.attempts;
  if(n)showTargetNotice('외눈박이 · 착수 실패 '+n+'/3',lost?'돌을 놓지 못하고 차례가 끝났습니다.':n===2?'마지막 기회입니다. 다음 실패 시 차례가 끝납니다.':'2회 남았습니다. 다른 칸을 선택하세요.');
 }
 function showTargetNotice(title,reason){targetNotice.innerHTML='<strong>'+esc(title)+'</strong><span>'+esc(reason)+'</span>';targetNotice.hidden=false;if(invalidTargetTimer)clearTimeout(invalidTargetTimer);invalidTargetTimer=setTimeout(()=>{targetNotice.hidden=true;},2400);invalidTargetTimer?.unref?.();}
+const shortLandscape=window.matchMedia('(orientation:landscape) and (max-height:540px) and (max-width:959px)');
 const positionCards=new Set(['A001','A002','A003','A007','A008','A009','A010','A011','A012','A014','A016','A018','A020','A021','A024','A026','A027','A033','A081','A083','A097']);
 const selectionShade=document.createElement('div');selectionShade.id='selectionShade';selectionShade.className='selection-shade';selectionShade.hidden=true;selectionShade.addEventListener('click',e=>e.stopPropagation());document.body.append(selectionShade);
 let portalHover=null;
 function positionMode(){const s=game.s;return !s.draft&&s.result===null&&!s.choice&&!!(s.reward||s.kingPending.length||(selected?positionCards.has(selected)&&!['A010','A011','A018'].includes(selected):target));}
-function syncPositionFocus(){const active=positionMode();selectionShade.hidden=true;document.body.classList[active?'add':'remove']('position-aiming');if(active&&window.innerWidth>760){const box=$('board').getBoundingClientRect?.();if(box&&(box.top<0||box.bottom>window.innerHeight))$('board').scrollIntoView?.({block:'center',behavior:'auto'});}}
+function syncPositionFocus(){const active=positionMode();$('board').classList.toggle('bomb-aim',selected==='A007');selectionShade.hidden=true;document.body.classList[active?'add':'remove']('position-aiming');if(active&&window.innerWidth>760&&!shortLandscape.matches){const box=$('board').getBoundingClientRect?.();if(box&&(box.top<0||box.bottom>window.innerHeight))$('board').scrollIntoView?.({block:'center',behavior:'auto'});}}
 function portalFaceAt(q){const bx=Math.max(-.5,Math.min(14.5,Math.round(q.x-.5)+.5)),by=Math.max(-.5,Math.min(14.5,Math.round(q.y-.5)+.5));if(Math.abs(q.x-bx)<=Math.abs(q.y-by)){const dx=bx===-.5?-1:bx===14.5?1:q.x<=bx?1:-1;return {x:Math.max(0,Math.min(14,dx===1?Math.floor(bx):Math.ceil(bx))),y:Math.max(0,Math.min(14,Math.round(q.y))),dx,dy:0};}const dy=by===-.5?-1:by===14.5?1:q.y<=by?1:-1;return {x:Math.max(0,Math.min(14,Math.round(q.x))),y:Math.max(0,Math.min(14,dy===1?Math.floor(by):Math.ceil(by))),dx:0,dy};}
 function positionStatus(x,y,id=selected){
  const s=game.s,p=windowNet()?net.player:s.player,o=game.at(x,y),q={x,y},blind=s.blind[p];
@@ -116,7 +143,11 @@ function positionStatus(x,y,id=selected){
  if(id==='A008')return result(o?.kind==='bomb'&&o.owner===p&&!o.red,'강화할 자기 폭탄을 선택하세요. 손패 폭탄은 강화 버튼을 사용하세요.');
  if(id==='A011')return result(game.shapeZ(x,y,game.shapeCells(s.shapes[p][0],rotation))!==null,'블록 전체를 놓을 공간과 같은 높이의 받침이 필요합니다.');
  const kinds={A010:'giant',A007:'bomb',A002:'hole',A009:'neutron',A018:'capy'};
- if(kinds[id])return result(game.placementZ(x,y,kinds[id])!==null,id==='A010'?'2×2 전체를 놓을 공간과 같은 높이의 받침이 필요합니다.':'돌을 놓을 수 없는 칸입니다.');
+ if(kinds[id]){
+  const valid=game.placementZ(x,y,kinds[id])!==null;
+  if(!valid&&o&&id!=='A010')return result(false,coord(q)+'에 이미 돌이 있어요. 빈칸에 '+card(id).name+(id==='A018'?'를':'을')+' 놓으세요.');
+  return result(valid,id==='A010'?'2×2 전체를 놓을 공간과 같은 높이의 받침이 필요합니다.':'돌을 놓을 수 없는 칸입니다.');
+ }
  if(id==='A001')return result(game.vortexFree(x,y),'2×2 영역이 판 안에 있어야 하며 다른 회오리와 겹칠 수 없습니다.');
 
  if(id==='A012')return result(o?.kind==='giant'&&o.owner===p,'분열할 자기 대왕 돌이나 테트리스 돌을 선택하세요.');
@@ -268,7 +299,9 @@ function gravityWarning(id){
  if(plan.arrows.length)return '';
  return plan.suppressed?'무중력 동안 이동 없이 회차가 소모됩니다.':'현재 이동할 돌이 없습니다. 발동 전 판이 바뀌면 이동할 수 있습니다.';
 }
-execute=function(a){if(locked())return;if(a.type==='card'&&!a.confirmed&&(confirmationCards.has(a.id)||gravityWarning(a.id))){if(windowNet()){stagedAction=Gomoku.clone(a);message='서버에서 실행 가능 여부를 확인합니다.';render();return;}const probe=new Game(1);probe.s=Gomoku.clone(game.s);probe.history=Gomoku.clone(game.history||[]);probe.undoPoints=new Set(game.undoPoints||[]);const result=probe.act(a);if(!result.ok)return rejectTarget(result.error);stagedAction=Gomoku.clone(a);message='변경 내용을 확인한 뒤 실행하세요.';render();return;}const action={...a};delete action.confirmed;const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;inputLockedUntil=Date.now()+(reduced?0:1);baseExecute(action);if(!windowNet()&&message){inputLockedUntil=0;$('board').removeAttribute?.('aria-busy');return rejectTarget(message);}if(!reduced){
+execute=function(a){if(locked())return;if(a.type==='card'&&!a.confirmed&&(confirmationCards.has(a.id)||gravityWarning(a.id))){if(windowNet()){stagedAction=Gomoku.clone(a);message='서버에서 실행 가능 여부를 확인합니다.';render();return;}const probe=new Game(1);probe.s=Gomoku.clone(game.s);probe.history=Gomoku.clone(game.history||[]);probe.undoPoints=new Set(game.undoPoints||[]);const result=probe.act(a);if(!result.ok)return rejectTarget(result.error);stagedAction=Gomoku.clone(a);message='변경 내용을 확인한 뒤 실행하세요.';render();return;}const action={...a};delete action.confirmed;const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;inputLockedUntil=Date.now()+(reduced?0:1);baseExecute(action);if(!windowNet()&&message){inputLockedUntil=0;$('board').removeAttribute?.('aria-busy');if(action.type==='place'&&message==='착수할 수 없는 위치입니다.'&&!game.s.blind[game.s.player]&&game.at(action.x,action.y))
+  message=coord(action)+'에 이미 돌이 있어요. 빈칸을 고르세요.';
+ return rejectTarget(message);}if(!reduced){
  const s=game.s;
  // Stationary chess pieces don't extend the 260 ms stone-enter animation.
  const plain=!windowNet()&&a.type==='place'&&!s.motion?.length&&!s.events.length&&!s.draft&&s.result===null&&
@@ -322,6 +355,46 @@ function stoneLabel(o){
  const type=o.king?'킹':({rook:'룩',knight:'나이트',bishop:'비숍'})[o.role]||({normal:'돌',ice:'드라이아이스',capy:'카피바라',giant:'큰 돌',bomb:'폭탄',inert:'무생물',chameleon:'변온동물',magnet:'자석'})[o.kind]||'특수 돌';
  return (['중립','흑','백','양면'][o.side]||'')+' '+type;
 }
+function bombTime(id){
+ const e=game.s.events.find(e=>e.type==='bomb'&&e.object===id);
+ return e?Math.max(0,e.due-game.s.turn)+'턴 뒤 폭발':'';
+}
+function nextBomb(){
+ const s=game.s;
+ if(s.result!==null||s.blind[windowNet()?net.player:s.player])return '';
+ let next=null;
+ for(const e of s.events){
+  if(e.type!=='bomb'||(next&&next.due<=e.due))continue;
+  const o=s.objects.find(o=>o.id===e.object&&o.kind==='bomb'&&o.space==='board');
+  if(o)next={o,due:e.due};
+ }
+ return next?coord(next.o)+' '+(next.o.red?'적색거성':'폭탄')+' · '+bombTime(next.o.id):'';
+}
+function cardActionHint(id){
+ if(stagedAction)return gravityWarning(id)||actionDescription(stagedAction);
+ if(fields.has(id))return confirmationCards.has(id)||gravityWarning(id)?'효과 확인':'실행 버튼으로 사용';
+ if(id==='A003')return '방출 중심 선택';
+ if(id==='A033')return '내 돌을 당겨 발사';
+ if(id==='A001')return '회전할 2×2 영역 선택 후 확인';
+ if(confirmationCards.has(id))return '대상 선택 후 확인';
+ if(id==='A016')return target?'진행 방향 선택 · 턴 종료':'내 일반 돌 선택 후 방향 지정';
+ if(id==='A014')return target?'밀어낼 칸 선택 · 턴 종료':'밀 돌 선택 후 목적지 지정';
+ if(id==='A007'){
+  const p=windowNet()?net.player:game.s.player;
+  const effect=game.s.fusedBombs?.[p]?'설치 즉시 폭발':redBombNext()?'3턴 뒤 3×3 폭발':'3턴 뒤 십자 1칸 폭발';
+  return '칸 선택 시 설치 및 턴 종료 · '+effect;
+ }
+ const action={
+  A002:'설치할 칸 선택',A009:'설치할 칸 선택',A012:'분열할 내 돌 선택',
+  A020:'체공할 돌 선택',A021:'3×3 방출 중심 선택',A026:'빈칸 선택',
+  A010:'2×2 중심 선택',A011:'블록 위치 선택',A018:'놓을 칸 선택',
+  A036:'석화할 돌 선택',A039:'무생물이나 드라이아이스 선택',A049:'빈칸 선택',
+  A050:'돌 선택',A053:'보험이 없는 돌 선택',A059:'폭탄 선택',A099:'빈칸 선택',
+  A081:'내 일반 돌 선택',A082:'내 일반 돌 선택',A083:'내 일반 돌 선택'
+ }[id];
+ if(!action)return '판에서 대상 선택';
+ return action+' · '+(game.isFreeCard(id)?'턴 무소모':'즉시 실행, 턴 종료');
+}
 function useGuide(id){
  if(id==='A017')return '기생수 실행을 누른 뒤 일반 돌을 놓으세요. 추가 돌의 위치는 무작위입니다.';
  const s=game.s;
@@ -355,7 +428,7 @@ function useGuide(id){
 function actionDescription(a){
  const s=game.s,o=s.objects.find(o=>o.id===a.target),pos=Number.isFinite(a.x)?coord(a):'';
  if(a.ends)return a.ends.map(q=>coord(q)+(a.id==='A097'?(q.dx===1?'→':q.dx===-1?'←':q.dy===1?'↓':'↑'):'')).join(a.id==='A027'?' → ':' ↔ ');
- if(a.id==='A001')return pos+' · 2×2 ↻ · 즉시 및 2턴 뒤';
+ if(a.id==='A001')return pos+' 기준 2×2 · 지금과 2턴 뒤 시계 방향 회전';
  if(a.id==='A055'){const i=s.queue.findIndex(t=>t.id===a.queueId);return (i+1)+'번 '+stoneLabel(s.queue[i])+' → '+pos;}
  if(a.id==='A035')return pos+' · '+stoneLabel(o)+' → '+(a.side===1?'흑':'백');
  if(a.id==='A079')return pos+(a.dy<0?' ↑ 위':' ↓ 아래')+'로 성장 · 세로 2칸';
@@ -392,7 +465,7 @@ render=function(){game.init();
  renderDraftTools();
  labPanel.hidden=!lab||windowNet();if(lab&&!windowNet())renderLab();document.body.classList[selected==='A016'?'add':'remove']('snake-aiming');syncPositionFocus();aimCancel.hidden=true;updateSpecialEvents();renderCelestialChoice();
 };
-document.addEventListener('click',e=>{const reroll=e.target.closest?.('#rerollDraft'),id=reroll?'rerollDraft':e.target.id,dir=e.target.closest('[data-direction]'),evolve=e.target.closest('[data-evolve]');if(dir){direction=dir.dataset.direction.split(',').map(Number);stagedAction=null;render();return;}if(evolve){if(windowNet())sendNet({type:'evolve',kind:evolve.dataset.evolve});else{const r=game.chooseCelestial(evolve.dataset.evolve);if(!r.ok)message=r.error;}render();return;}if(id==='dismissSpecial'){if(eventTimer)clearTimeout(eventTimer);eventTimer=null;eventNotice.hidden=true;showSpecialEvent();return;}if(id==='prepareField')execute({type:'card',id:selected});if(id==='upgradeHand')execute({type:'card',id:'A008',hand:true});if(id==='rotateShape'){rotation=(rotation+1)%4;stagedAction=null;render();}if(id==='commitEffect'&&stagedAction){const a=stagedAction;stagedAction=null;execute({...a,confirmed:true});}if(id==='changeTarget'){if(selected==='A055')smuggleId=null;stagedAction=null;target=null;center=null;cells=[];endpoints=[];render();}if(id==='skipReward'){if(pendingBoardDialog)return;if(windowNet())sendNet({type:'reward'});else game.rewardMove();render();}if(id==='rerollDraft'&&!reroll.disabled){if(windowNet()){if(net.busy)return;reroll.disabled=true;sendNet({type:'reroll'});}else game.reroll(+reroll.dataset.player);render();}},false);
+document.addEventListener('click',e=>{const reroll=e.target.closest?.('#rerollDraft'),id=reroll?'rerollDraft':e.target.id,dir=e.target.closest('[data-direction]'),evolve=e.target.closest('[data-evolve]');if(dir){direction=dir.dataset.direction.split(',').map(Number);stagedAction=null;render();return;}if(evolve){if(windowNet())sendNet({type:'evolve',kind:evolve.dataset.evolve});else{const r=game.chooseCelestial(evolve.dataset.evolve);if(!r.ok)message=r.error;}render();return;}if(id==='dismissSpecial'){if(eventTimer)clearTimeout(eventTimer);eventTimer=null;eventNotice.hidden=true;showSpecialEvent();return;}if(id==='prepareField')execute({type:'card',id:selected});if(id==='upgradeHand')execute({type:'card',id:'A008',hand:true});if(id==='rotateShape'){rotation=(rotation+1)%4;stagedAction=null;render();}if(id==='commitEffect'&&stagedAction){const a=stagedAction;stagedAction=null;execute({...a,confirmed:true});}if(id==='changeTarget'){message=selected==='A001'?'회전할 2×2 영역을 다시 선택하세요.':'';hoverPoint=null;touchPoint=null;if(selected==='A055')smuggleId=null;stagedAction=null;target=null;center=null;cells=[];endpoints=[];render();}if(id==='skipReward'){if(pendingBoardDialog)return;if(windowNet())sendNet({type:'reward'});else game.rewardMove();render();}if(id==='rerollDraft'&&!reroll.disabled){if(windowNet()){if(net.busy)return;reroll.disabled=true;sendNet({type:'reroll'});}else game.reroll(+reroll.dataset.player);render();}},false);
 // Capture choice before the original delegated listener to carry the concealment decision.
 document.addEventListener('click',e=>{const face=e.target.closest('[data-portal-x]');if(face&&selected==='A097'){e.stopImmediatePropagation();selectPortalEdge({x:+face.dataset.portalX,y:+face.dataset.portalY,dx:+face.dataset.portalDx,dy:+face.dataset.portalDy});return;}const choice=e.target.closest('[data-choice]');if(choice){e.stopImmediatePropagation();const hide=!card(choice.dataset.choice).instant&&!!$('hideDraft')?.checked;
  const id=choice.dataset.choice,p=+choice.dataset.player,round=game.s.draftRound,current=game;
@@ -408,6 +481,36 @@ document.addEventListener('click',e=>{const face=e.target.closest('[data-portal-
 function snakeBoardControl(e){if(inspectionMode)return false;const dir=e.target.closest?.('[data-snake-dx]'),cancel=e.target.closest?.('[data-snake-cancel]');if(selected!=='A016'||!dir&&!cancel)return false;if(locked())return true;if(cancel){resetInput();render();}else execute({type:'card',id:'A016',target,dx:+dir.dataset.snakeDx,dy:+dir.dataset.snakeDy});return true;}
 document.addEventListener('click',e=>{if(snakeBoardControl(e))e.stopImmediatePropagation();},true);
 document.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key))return;if(snakeBoardControl(e)){e.preventDefault();return;}const face=e.target.closest?.('[data-portal-x]');if(face&&selected==='A097'){e.preventDefault();selectPortalEdge({x:+face.dataset.portalX,y:+face.dataset.portalY,dx:+face.dataset.portalDx,dy:+face.dataset.portalDy});}});
+// A tap plants the bomb. Dragging only previews the footprint, even if a click follows.
+const bombCursor=document.createElement('span');
+bombCursor.className='bomb-cursor';
+bombCursor.hidden=true;
+document.body.append(bombCursor);
+let bombTouch=null;
+$('board').addEventListener('pointerdown',e=>{
+ bombTouch=null;
+ if(e.pointerType!=='touch'||!e.isPrimary||selected!=='A007'||inspectionMode||locked())return;
+ bombTouch={id:e.pointerId,x:e.clientX,y:e.clientY,dragged:false};
+});
+$('board').addEventListener('pointermove',e=>{
+ if(!bombTouch||e.pointerId!==bombTouch.id||selected!=='A007'||inspectionMode)return;
+ if(!bombTouch.dragged&&Math.hypot(e.clientX-bombTouch.x,e.clientY-bombTouch.y)<8)return;
+ bombTouch.dragged=true;
+ const raw=boardPoint(e),x=Math.round(raw.x),y=Math.round(raw.y);
+ bombCursor.hidden=!Gomoku.inside(x,y);
+ if(bombCursor.hidden)return;
+ updatePreview(x,y);
+ bombCursor.textContent=coord({x,y});
+ bombCursor.style.left=Math.max(30,Math.min(innerWidth-30,e.clientX))+'px';
+ bombCursor.style.top=(e.clientY>80?e.clientY-70:e.clientY+38)+'px';
+});
+$('board').addEventListener('pointerup',()=>{bombCursor.hidden=true;});
+$('board').addEventListener('pointercancel',()=>{bombTouch=null;bombCursor.hidden=true;});
+$('board').addEventListener('click',e=>{
+ const preview=bombTouch?.dragged;
+ bombTouch=null;
+ if(preview&&e.detail){e.preventDefault();e.stopImmediatePropagation();}
+},true);
 function boardPoint(e){const hit=e.type==='click'&&e.detail===0&&e.target.closest?.('[data-x]');if(hit)return {x:+hit.dataset.x,y:+hit.dataset.y};const box=$('board').getBoundingClientRect();return {x:((e.clientX-box.left)/box.width*640-40)/40,y:((e.clientY-box.top)/box.height*640-40)/40};}
 $('board').addEventListener('click',e=>{if(inspectionMode||!positionMode()||e.target.closest?.('[data-snake-dx],[data-snake-cancel]'))return;e.preventDefault();e.stopImmediatePropagation();if(locked()||suppressClick)return;const q=boardPoint(e);if(selected==='A097'){portalHover=portalFaceAt(q);selectPortalEdge(portalHover);}else handle(Math.round(q.x),Math.round(q.y));},true);
 $('board').addEventListener('keydown',e=>{if(inspectionMode||selected!=='A097')return;const hit=e.target.closest?.('[data-x]');if(!hit)return;const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(dir&&e.altKey){e.preventDefault();e.stopImmediatePropagation();portalHover={x:+hit.dataset.x,y:+hit.dataset.y,dx:dir[0],dy:dir[1]};refreshFocusMarks();}else if(['Enter',' '].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();selectPortalEdge(portalHover||{x:+hit.dataset.x,y:+hit.dataset.y,dx:1,dy:0});}},true);
@@ -475,7 +578,7 @@ const renderBeforeInterruptions=render;render=function(){renderBeforeInterruptio
 // Keep the existing controls and handlers alive while their card is rebuilt.
 const renderBeforeCardBack=render;
 let lastMenuCard=null,lastMenuGame=null;
-render=function(){const scrollNodes=[$('hand'),document.querySelector('.inventory'),document.scrollingElement].filter(Boolean),scrollPositions=scrollNodes.map(n=>n.scrollTop),menuScroll=document.querySelector('#hand .card-back')?.scrollTop||0;const home=$('cardUseHome'),controls=[$('notice'),$('actionbar')];for(const node of controls)home.append(node);renderBeforeCardBack();const front=selected&&document.querySelector('#hand [data-card="'+selected+'"]');if(front?.replaceWith){const back=document.createElement('section');back.className='card card-back selected'+(card(selected).upgrade?' upgrade-card':'');back.setAttribute('aria-label',card(selected).name+' 사용 메뉴');back.innerHTML=(stagedAction||selected==='A033'||confirmationCards.has(selected)&&!fields.has(selected)?'':'<span class="use-mode">'+(fields.has(selected)?'효과 선택':selected==='A003'?'위치 선택 후 무작위 방출':'선택 즉시 적용')+'</span>')+'<strong>'+esc(card(selected).name)+'</strong>';if(lastMenuCard!==selected||lastMenuGame!==game)back.classList.add('card-flipping');front.replaceWith(back);for(const node of controls)back.append(node);home.hidden=true;}else home.hidden=!!selected||!target&&!game.s.kingPending.length&&!game.s.reward&&!game.s.choice&&!game.s.blind[windowNet()?net.player:game.s.player]&&!(game.blindLossState===game.s&&game.blindLossTurn===game.s.turn);const restoredMenu=document.querySelector('#hand .card-back');if(restoredMenu&&lastMenuCard===selected)restoredMenu.scrollTop=menuScroll;scrollNodes.forEach((n,i)=>{n.scrollTop=scrollPositions[i];});lastMenuCard=selected;lastMenuGame=game;};
+render=function(){const scrollNodes=[$('hand'),document.querySelector('.inventory'),document.scrollingElement].filter(Boolean),scrollPositions=scrollNodes.map(n=>n.scrollTop),menuScroll=document.querySelector('#hand .card-back')?.scrollTop||0;const home=$('cardUseHome'),controls=[$('notice'),$('actionbar')];for(const node of controls)home.append(node);renderBeforeCardBack();const front=selected&&document.querySelector('#hand [data-card="'+selected+'"]');if(front?.replaceWith){const back=document.createElement('section');back.className='card card-back selected'+(card(selected).upgrade?' upgrade-card':'');back.setAttribute('aria-label',card(selected).name+' 사용 메뉴');back.innerHTML=(stagedAction||selected==='A033'||confirmationCards.has(selected)&&!fields.has(selected)?'':'<span class="use-mode">'+esc(cardActionHint(selected))+'</span>')+'<strong>'+esc(card(selected).name)+'</strong>';if(lastMenuCard!==selected||lastMenuGame!==game)back.classList.add('card-flipping');front.replaceWith(back);for(const node of controls)back.append(node);home.hidden=true;}else home.hidden=!!selected||!target&&!game.s.kingPending.length&&!game.s.reward&&!game.s.choice&&!game.s.blind[windowNet()?net.player:game.s.player]&&!(game.blindLossState===game.s&&game.blindLossTurn===game.s.turn);const restoredMenu=document.querySelector('#hand .card-back');if(restoredMenu&&lastMenuCard===selected)restoredMenu.scrollTop=menuScroll;scrollNodes.forEach((n,i)=>{n.scrollTop=scrollPositions[i];});lastMenuCard=selected;lastMenuGame=game;};
 
 // Board presentation consumes coordinates and public column projections, never mutates rules.
 let inspectionMode=false,autoInspect=false;
@@ -508,7 +611,8 @@ function updateBoardHud(){
  const playMode=inspectToggle.querySelector?.('[data-mode="play"]');
  if(playMode)playMode.textContent=stagedAction?'실행 확인':selected==='A033'?'드래그 발사':selected?(fields.has(selected)?'증강 사용':'대상 선택'):target?'기물 이동':'착수';
  let text=inspectionMode||game.s.result!==null||game.s.draft||stagedAction?'':message||'';
- if(!text&&!inspectionMode&&!stagedAction)text=selected==='A010'?'정사각형 중심 선택':selected==='A011'?'R 키로 회전':selected==='A097'&&inputType==='keyboard'?'Alt + 방향키로 진입면 선택':'';
+ const touch=window.matchMedia?.('(pointer: coarse)').matches;
+ if(!text&&!inspectionMode&&!stagedAction)text=selected==='A007'&&touch?'드래그로 범위 확인 · 한 번 탭해 설치':selected==='A010'?'정사각형 중심 선택':selected==='A011'?(touch?'회전 버튼으로 방향 변경':'R 키로 회전'):selected==='A097'&&inputType==='keyboard'?'Alt + 방향키로 진입면 선택':'';
  if(!inspectionMode&&['A010','A011'].includes(selected)&&hoverPoint&&!positionStatus(hoverPoint.x,hoverPoint.y).valid)text='이 위치에는 전체 형상을 배치할 수 없습니다';
  if(!inspectionMode&&selected&&!game.s.draft&&game.s.result===null&&!stagedAction){
   const point=hoverPoint,blind=game.s.blind[windowNet()?net.player:game.s.player];
@@ -550,10 +654,10 @@ function positionInspector(){if(!inspectPoint||$('inspect').hidden)return;const 
 function inspectorMarkup(view){const title=o=>o.king?'킹':game.s.objects.find(t=>t.id===o.id)?.dormantBomb?'불발탄':game.isMushroomLarge(game.s.objects.find(t=>t.id===o.id))?'버섯 돌':o.role==='rook'?'룩':o.role==='knight'?'나이트':o.role==='bishop'?'비숍':o.shape?o.shape+' 테트리스':({normal:'일반 돌',giant:'대왕 돌',capy:'카피바라',inert:'무생물',bomb:'폭탄',hole:'블랙홀',neutron:'중성자별',ice:'드라이아이스',snake:'스네이크',chameleon:'변온동물',magnet:'자석'})[o.kind]||'돌';const tone=o=>o.side===1?'black':o.side===2?'white':o.side===3?'dual':'neutral';const side=o=>['중립','흑','백','양면'][o.side];
  const single=view.layers[0];
  if(!inspectionMode&&view.layers.length===1&&single.space==='board'&&single.z===0){
-  const suffix=[single.red?'적색거성':'',single.remaining===undefined?'':single.remaining+'턴',single.occupiedCells.length>1?single.occupiedCells.length+'칸':''].filter(Boolean);
+  const suffix=[single.red?'적색거성':'',single.kind==='bomb'?bombTime(single.id):'',single.remaining===undefined?'':single.remaining+'턴',single.occupiedCells.length>1?single.occupiedCells.length+'칸':''].filter(Boolean);
   return '<strong class="simple-stone" title="z=0">'+[coord(view),side(single)+' '+title(single),...suffix].join(' · ')+'</strong>';
  }
- const summary='<strong>'+coord(view)+' · '+(view.layers.length>1?'수직 측면도':title(view.layers[0]))+'</strong><div class="inspector-layers">'+[...view.layers].reverse().map(o=>'<div class="inspector-layer '+(view.winningZ.includes(o.z)&&o.space==='board'?'vertical-win':'')+'" data-object="'+o.id+'" data-z="'+o.z+'"><small>'+(o.space==='air'?'체공':'z='+o.z)+'</small><i class="section-stone '+tone(o)+'"></i><span>'+side(o)+' '+title(o)+(o===view.top?' · 최상단':'')+(o.red?' · 적색거성':'')+(o.remaining===undefined?'':' · '+o.remaining+'턴')+(o.occupiedCells.length>1?' · '+o.occupiedCells.length+'칸 / 한 돌':'')+'</span>'+(inspectionMode&&selected==='A020'&&o.space==='board'&&game.eligibleStone(game.s.objects.find(t=>t.id===o.id))?'<button data-air="'+o.id+'">체공</button>':'')+'</div>').join('')+'</div>'+(view.winningZ.length?'<small>수직 5연결</small>':'');
+ const summary='<strong>'+coord(view)+' · '+(view.layers.length>1?'수직 측면도':title(view.layers[0]))+'</strong><div class="inspector-layers">'+[...view.layers].reverse().map(o=>'<div class="inspector-layer '+(view.winningZ.includes(o.z)&&o.space==='board'?'vertical-win':'')+'" data-object="'+o.id+'" data-z="'+o.z+'"><small>'+(o.space==='air'?'체공':'z='+o.z)+'</small><i class="section-stone '+tone(o)+'"></i><span>'+side(o)+' '+title(o)+(o===view.top?' · 최상단':'')+(o.red?' · 적색거성':'')+(o.kind==='bomb'&&bombTime(o.id)?' · '+bombTime(o.id):'')+(o.remaining===undefined?'':' · '+o.remaining+'턴')+(o.occupiedCells.length>1?' · '+o.occupiedCells.length+'칸 / 한 돌':'')+'</span>'+(inspectionMode&&selected==='A020'&&o.space==='board'&&game.eligibleStone(game.s.objects.find(t=>t.id===o.id))?'<button data-air="'+o.id+'">체공</button>':'')+'</div>').join('')+'</div>'+(view.winningZ.length?'<small>수직 5연결</small>':'');
  const notes=inspectionMode?inspectionNotes(view):'';
  return notes?'<div class="inspect-summary">'+summary+'</div>'+notes:summary;
 }

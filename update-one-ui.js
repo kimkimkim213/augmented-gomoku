@@ -112,12 +112,13 @@ function opponentCardFace(id,c){
  const cost=game.isFreeCard(id)?'<span class="card-meta">'+freeMeta+'</span>':'';
  return '<div class="card'+(c.upgrade?' upgrade-card':'')+'">'+cardFace(c,artBeforeRedBomb(id,c),meta+cost)+'</div>';
 }
-cardMeta=function(id){
+cardMeta=function(id,inHand=false){
+ const limit=inHand?'<span class="cost">턴당 1장</span>':freeMeta;
  if(game.s.ruleset==='leaky'&&id==='A017')return '<span class="card-meta"><span>획득 즉시 발동 · 다음 일반 착수</span></span>';
- if(['A081','A082','A083'].includes(id))return '<span class="card-meta">'+freeMeta+'</span>';
+ if(['A081','A082','A083'].includes(id))return '<span class="card-meta">'+limit+'</span>';
  if(game.isFreeCard(id)){
   const view=heldUpgradeView(id);
   const meta=view?'<span class="card-meta"><span>'+esc(view.summary)+'</span></span>':metaBeforeHeldUpgrade(id);
-  return meta?meta.replace(/<\/span>$/,freeMeta+'</span>'):'<span class="card-meta">'+freeMeta+'</span>';
+  return meta?meta.replace(/<\/span>$/,limit+'</span>'):'<span class="card-meta">'+limit+'</span>';
  }
  if(id==='A007'&&redBombNext())return '<span class="card-meta"><span>3턴 뒤 · 중심 포함 3×3 폭발</span></span>';const v=heldUpgradeView(id);if(v)return '<span class="card-meta"><span>'+esc(v.summary)+'</span></span>';if(['A008','A098','A040','A045','A058'].includes(id))return '<span class="card-meta"><span>획득 즉시 손패 1장 강화</span><span class="cost">강화 시 차례 소비 없음</span></span>';return metaBeforeHeldUpgrade(id);};
